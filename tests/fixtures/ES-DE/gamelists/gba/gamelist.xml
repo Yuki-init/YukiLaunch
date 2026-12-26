@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<gameList>
+	<game>
+		<path>./Coral Circuit.gba</path>
+		<name>Coral Circuit</name>
+		<desc>Underwater kart racing. (Fictional.)</desc>
+		<releasedate>20030520T000000</releasedate>
+		<developer>Reefline</developer>
+		<genre>Racing</genre>
+		<players>1-4</players>
+	</game>
+</gameList>

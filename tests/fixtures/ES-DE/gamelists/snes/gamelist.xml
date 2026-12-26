@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<alternativeEmulator>
+	<label>Snes9x</label>
+</alternativeEmulator>
+<gameList>
+	<game>
+		<path>./Frostbite Rally (World).sfc</path>
+		<name>Frostbite Rally</name>
+		<desc>Race snowmobiles across twelve frozen circuits, from glacier tunnels to aurora-lit summits. Drift through corners to charge your boost, dodge falling icicles and challenge a friend in split-screen. (Fictional game: test data for YukiLaunch.)</desc>
+		<rating>0.8</rating>
+		<releasedate>19940312T000000</releasedate>
+		<developer>Snowfield Works</developer>
+		<publisher>Snowfield Works</publisher>
+		<genre>Racing</genre>
+		<players>1-2</players>
+		<favorite>true</favorite>
+		<playcount>4</playcount>
+		<lastplayed>20261220T193000</lastplayed>
+	</game>
+	<game>
+		<path>./Neon Hollow (World).sfc</path>
+		<name>Neon Hollow</name>
+		<desc>A side-scrolling action game set in a city of glowing caverns. (Fictional.)</desc>
+		<rating>0.6</rating>
+		<releasedate>19950901T000000</releasedate>
+		<developer>Lantern Soft</developer>
+		<genre>Action, Platform</genre>
+		<players>1</players>
+		<altemulator>bsnes</altemulator>
+	</game>
+	<game>
+		<path>./Moss Knight (World).sfc</path>
+		<name>Moss Knight</name>
+		<desc>An overgrown kingdom, a knight made of moss, and a very long sword. (Fictional.)</desc>
+		<releasedate>19930101T000000</releasedate>
+		<developer>Fernway</developer>
+		<genre>Adventure</genre>
+		<players>1</players>
+		<favorite>true</favorite>
+	</game>
+	<game>
+		<path>./Tin Soldiers (World).sfc</path>
+		<name>Tin Soldiers</name>
+		<hidden>true</hidden>
+	</game>
+</gameList>

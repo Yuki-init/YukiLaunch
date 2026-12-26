@@ -1,0 +1,97 @@
+#pragma once
+// Library: systems and games, scanned on a worker thread from the ROM folders and ES-DE's data, plus the two
+// collections (Favorites, Recently played) and YukiLaunch's own state (~/.local/share/yukilaunch/state.json:
+// favourites and play history; ES-DE's gamelists are never written).
+#include "esde.h"
+
+#include <QFutureWatcher>
+#include <QHash>
+#include <QObject>
+#include <QtQml/qqmlregistration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+struct Game
+{
+    QString path;  // absolute
+    QString stem;  // path from the system folder, without extension: the key for media
+    QString system; // name of the real system
+    QString name, desc, developer, publisher, genre, players, year, altEmulator;
+    qint64 released = 0; // ms since epoch
+    double rating = -1;
+    bool favorite = false, esdeFavorite = false;
+    int playCount = 0, esdePlayCount = 0;
+    qint64 lastPlayed = 0, esdeLastPlayed = 0;
+    QHash<QString, QString> media; // type (covers, screenshots, ...) -> absolute file
+};
+
+struct System
+{
+    enum Kind { Real, Favorites, Recent };
+    Kind kind = Real;
+    esde::SystemDef def;
+    QString dir;
+    QString altLabel;
+    QList<int> games; // ids into Library's game list, in display order
+};
+
+struct ScanResult;
+
+class Library : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
+    Q_PROPERTY(int systemCount READ systemCount NOTIFY changed)
+    Q_PROPERTY(QString romDirectory READ romDirectory NOTIFY changed)
+    Q_PROPERTY(QString esdeHome READ esdeHome NOTIFY changed)
+
+public:
+    static Library *instance();
+    static Library *create(QQmlEngine *, QJSEngine *);
+
+    void setOverrides(const QString &home, const QString &romDir, const QString &mediaDir);
+    Q_INVOKABLE void reload();
+
+    bool loading() const { return m_loading; }
+    int systemCount() const { return int(m_systems.size()); }
+    QString romDirectory() const { return m_paths.romDir; }
+    QString esdeHome() const { return m_paths.home; }
+
+    const System &system(int i) const { return m_systems.at(i); }
+    int indexOfSystem(const QString &name) const;
+    const System *realSystem(const QString &name) const;
+    const Game &game(int id) const { return m_games.at(id); }
+    int gameCount() const { return int(m_games.size()); }
+
+    void setFavorite(int id, bool on);
+    void markPlayed(int id);
+    bool launchSpec(int id, esde::LaunchSpec *out, QString *error) const;
+
+signals:
+    void loadingChanged();
+    void changed();   // systems or game order changed: views re-sync by name and id
+    void loaded();    // a scan finished
+
+private:
+    Library();
+    void apply(ScanResult &&r);
+    void rebuild();   // sort systems, rebuild collections
+    void loadState();
+    void saveState() const;
+
+    QString m_homeOverride, m_romOverride, m_mediaOverride;
+    esde::Paths m_paths;
+    esde::FindRules m_rules;
+    QList<System> m_real;
+    QList<System> m_systems; // collections first, then real systems
+    QList<Game> m_games;
+    bool m_loading = false;
+    bool m_reloadQueued = false;
+    QFutureWatcher<ScanResult> *m_watcher = nullptr;
+
+    QHash<QString, bool> m_favState;                 // path -> favourite, where the user changed it here
+    QHash<QString, QPair<int, qint64>> m_playState;  // path -> (count, last played)
+};

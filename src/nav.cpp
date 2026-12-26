@@ -1,0 +1,521 @@
+#include "nav.h"
+#include "config.h"
+#include "input.h"
+#include "launcher.h"
+#include "library.h"
+
+#include <QDateTime>
+#include <QFileInfo>
+#include <QQmlEngine>
+#include <QUrl>
+
+static QString mediaUrl(const Game &g, std::initializer_list<const char *> types)
+{
+    for (const char *t : types) {
+        const QString f = g.media.value(QLatin1String(t));
+        if (!f.isEmpty())
+            return QUrl::fromLocalFile(f).toString();
+    }
+    return {};
+}
+
+static QString letterOf(const QString &name)
+{
+    for (const QChar c : name) {
+        if (c.isLetter())
+            return c.toUpper();
+        if (c.isDigit())
+            return QStringLiteral("#");
+    }
+    return QStringLiteral("#");
+}
+
+// --- SystemModel ---
+
+static QVariantMap rowMap(const QAbstractListModel *m, int row)
+{
+    QVariantMap out;
+    if (row < 0 || row >= m->rowCount())
+        return out;
+    const QModelIndex i = m->index(row);
+    for (auto [role, name] : m->roleNames().asKeyValueRange())
+        out.insert(QString::fromLatin1(name), m->data(i, role));
+    return out;
+}
+
+SystemModel::SystemModel(QObject *parent) : QAbstractListModel(parent)
+{
+    connect(this, &QAbstractItemModel::modelReset, this, [this] { ++m_revision; emit revisionChanged(); });
+    connect(this, &QAbstractItemModel::dataChanged, this, [this] { ++m_revision; emit revisionChanged(); });
+}
+
+QVariantMap SystemModel::get(int row) const
+{
+    return rowMap(this, row);
+}
+
+int SystemModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : Library::instance()->systemCount();
+}
+
+QVariant SystemModel::data(const QModelIndex &index, int role) const
+{
+    const Library *lib = Library::instance();
+    if (!index.isValid() || index.row() >= lib->systemCount())
+        return {};
+    const System &s = lib->system(index.row());
+    switch (role) {
+    case NameRole: return s.def.name;
+    case FullNameRole: return s.def.fullName;
+    case PlatformRole: return s.def.platform;
+    case CountRole: return int(s.games.size());
+    case LogoRole: return Config::instance()->systemLogo(s.def.name).toString();
+    case FavoritesRole:
+        return int(std::count_if(s.games.begin(), s.games.end(), [lib](int id) { return lib->game(id).favorite; }));
+    case KindRole:
+        return s.kind == System::Favorites ? QStringLiteral("favorites")
+             : s.kind == System::Recent    ? QStringLiteral("recent")
+                                           : QStringLiteral("system");
+    }
+    return {};
+}
+
+QHash<int, QByteArray> SystemModel::roleNames() const
+{
+    return {{NameRole, "name"}, {FullNameRole, "fullName"}, {PlatformRole, "platform"},
+            {CountRole, "count"}, {LogoRole, "logo"}, {KindRole, "kind"},
+            {FavoritesRole, "favorites"}};
+}
+
+// --- GameModel ---
+
+GameModel::GameModel(QObject *parent) : QAbstractListModel(parent)
+{
+    connect(this, &QAbstractItemModel::modelReset, this, [this] { ++m_revision; emit revisionChanged(); });
+    connect(this, &QAbstractItemModel::dataChanged, this, [this] { ++m_revision; emit revisionChanged(); });
+}
+
+QVariantMap GameModel::get(int row) const
+{
+    return rowMap(this, row);
+}
+
+int GameModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : int(m_ids.size());
+}
+
+QVariant GameModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_ids.size())
+        return {};
+    const Library *lib = Library::instance();
+    const Game &g = lib->game(m_ids[index.row()]);
+    switch (role) {
+    case IdRole: return m_ids[index.row()];
+    case NameRole: return g.name;
+    case FavoriteRole: return g.favorite;
+    case SystemNameRole: {
+        const System *s = lib->realSystem(g.system);
+        return s ? s->def.fullName : g.system;
+    }
+    case CoverRole: return mediaUrl(g, {"covers", "miximages", "screenshots", "titlescreens"});
+    case LetterRole: return letterOf(g.name);
+    case MediaRole: {
+        QVariantMap m;
+        for (auto it = g.media.begin(); it != g.media.end(); ++it)
+            m.insert(it.key(), QUrl::fromLocalFile(it.value()).toString());
+        return m;
+    }
+    }
+    return {};
+}
+
+QHash<int, QByteArray> GameModel::roleNames() const
+{
+    return {{IdRole, "gameId"}, {NameRole, "name"}, {FavoriteRole, "favorite"},
+            {SystemNameRole, "systemName"}, {CoverRole, "cover"}, {LetterRole, "letter"},
+            {MediaRole, "media"}};
+}
+
+void GameModel::setIds(const QList<int> &ids)
+{
+    beginResetModel();
+    m_ids = ids;
+    endResetModel();
+}
+
+// --- Nav ---
+
+Nav *Nav::instance()
+{
+    static Nav *n = new Nav;
+    return n;
+}
+
+Nav *Nav::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(instance(), QJSEngine::CppOwnership);
+    return instance();
+}
+
+Nav::Nav() : m_systems(new SystemModel(this)), m_games(new GameModel(this))
+{
+    connect(Library::instance(), &Library::changed, this, &Nav::sync);
+    m_toastTimer.setSingleShot(true);
+    connect(&m_toastTimer, &QTimer::timeout, this, [this] {
+        m_toast.clear();
+        emit toastChanged();
+    });
+}
+
+int Nav::currentGameId() const
+{
+    return m_gameIndex >= 0 && m_gameIndex < m_games->ids().size() ? m_games->ids()[m_gameIndex] : -1;
+}
+
+// The library changed (a scan, a favourite, a game played): keep the same system and game, by name and id.
+void Nav::sync()
+{
+    const Library *lib = Library::instance();
+    const QString sysName = m_systems->rowCount() > m_systemIndex && m_systemIndex >= 0
+                              ? m_systems->data(m_systems->index(m_systemIndex), SystemModel::NameRole).toString()
+                              : QString();
+    const int gameId = currentGameId();
+    m_systems->reset();
+    int si = sysName.isEmpty() ? -1 : lib->indexOfSystem(sysName);
+    if (si < 0)
+        si = std::clamp(m_systemIndex, 0, std::max(0, lib->systemCount() - 1));
+    m_systemIndex = si;
+    m_games->setIds(lib->systemCount() ? lib->system(si).games : QList<int>{});
+    const qsizetype gi = m_games->ids().indexOf(gameId);
+    m_gameIndex = gi >= 0 ? int(gi) : std::clamp(m_gameIndex, 0, std::max(0, gameCount() - 1));
+    if (lib->systemCount() == 0 && m_view != u"systems") {
+        m_view = QStringLiteral("systems");
+        emit viewChanged();
+    }
+    emit systemIndexChanged();
+    emit gameIndexChanged();
+    emit gameChanged();
+    if (m_menuOpen)
+        openMenu(); // its items depend on the game (favourite or not)
+}
+
+QVariantMap Nav::system() const
+{
+    const Library *lib = Library::instance();
+    if (m_systemIndex < 0 || m_systemIndex >= lib->systemCount())
+        return {};
+    const QModelIndex i = m_systems->index(m_systemIndex);
+    QVariantMap m;
+    for (auto [role, name] : m_systems->roleNames().asKeyValueRange())
+        m.insert(QString::fromLatin1(name), m_systems->data(i, role));
+    m.insert(QStringLiteral("index"), m_systemIndex);
+    return m;
+}
+
+QVariantMap Nav::game() const
+{
+    const int id = currentGameId();
+    if (id < 0)
+        return {};
+    const Library *lib = Library::instance();
+    const Game &g = lib->game(id);
+    const System *s = lib->realSystem(g.system);
+    QVariantMap media;
+    for (auto it = g.media.begin(); it != g.media.end(); ++it)
+        media.insert(it.key(), QUrl::fromLocalFile(it.value()).toString());
+    QString last;
+    if (g.lastPlayed > 0)
+        last = QDateTime::fromMSecsSinceEpoch(g.lastPlayed).toString(QStringLiteral("d MMM yyyy"));
+    return {
+        {QStringLiteral("id"), id},
+        {QStringLiteral("name"), g.name},
+        {QStringLiteral("desc"), g.desc},
+        {QStringLiteral("developer"), g.developer},
+        {QStringLiteral("publisher"), g.publisher},
+        {QStringLiteral("genre"), g.genre},
+        {QStringLiteral("players"), g.players},
+        {QStringLiteral("year"), g.year},
+        {QStringLiteral("rating"), g.rating},
+        {QStringLiteral("favorite"), g.favorite},
+        {QStringLiteral("playCount"), g.playCount},
+        {QStringLiteral("lastPlayed"), last},
+        {QStringLiteral("lastPlayedMs"), g.lastPlayed},
+        {QStringLiteral("releasedMs"), g.released},
+        {QStringLiteral("altEmulator"), g.altEmulator},
+        {QStringLiteral("system"), g.system},
+        {QStringLiteral("systemName"), s ? s->def.fullName : g.system},
+        {QStringLiteral("file"), QFileInfo(g.path).fileName()},
+        {QStringLiteral("media"), media},
+        {QStringLiteral("hero"), mediaUrl(g, {"miximages", "screenshots", "covers", "titlescreens"})},
+        {QStringLiteral("cover"), mediaUrl(g, {"covers", "3dboxes", "miximages", "screenshots"})},
+        {QStringLiteral("shot"), mediaUrl(g, {"screenshots", "titlescreens", "fanart"})},
+        {QStringLiteral("marquee"), mediaUrl(g, {"marquees"})},
+    };
+}
+
+void Nav::setDual(bool d)
+{
+    if (d == m_dual)
+        return;
+    m_dual = d;
+    emit dualChanged();
+}
+
+void Nav::setSystem(int index, bool keepView)
+{
+    const Library *lib = Library::instance();
+    const int n = lib->systemCount();
+    if (n == 0)
+        return;
+    index = ((index % n) + n) % n;
+    if (const int id = currentGameId(); id >= 0 && m_systemIndex < n)
+        m_lastGame.insert(lib->system(m_systemIndex).def.name, id);
+    m_systemIndex = index;
+    const System &s = lib->system(index);
+    m_games->setIds(s.games);
+    const qsizetype gi = m_games->ids().indexOf(m_lastGame.value(s.def.name, -1));
+    m_gameIndex = gi >= 0 ? int(gi) : 0;
+    emit systemIndexChanged();
+    emit gameIndexChanged();
+    emit gameChanged();
+    if (!keepView && m_view != u"systems") {
+        m_view = QStringLiteral("systems");
+        emit viewChanged();
+    }
+}
+
+void Nav::setGame(int index)
+{
+    const int n = gameCount();
+    if (n == 0)
+        return;
+    index = std::clamp(index, 0, n - 1);
+    if (index == m_gameIndex)
+        return;
+    m_gameIndex = index;
+    emit gameIndexChanged();
+    emit gameChanged();
+}
+
+void Nav::moveGame(int delta, bool wrap)
+{
+    const int n = gameCount();
+    if (n == 0)
+        return;
+    int i = m_gameIndex + delta;
+    if (wrap && std::abs(delta) == 1)
+        i = ((i % n) + n) % n;
+    setGame(std::clamp(i, 0, n - 1));
+}
+
+void Nav::jumpLetter(int dir)
+{
+    const int n = gameCount();
+    if (n == 0)
+        return;
+    const auto L = [&](int i) { return m_games->data(m_games->index(i), GameModel::LetterRole).toString(); };
+    const QString cur = L(m_gameIndex);
+    int i = m_gameIndex;
+    if (dir > 0) {
+        while (i < n - 1 && L(i) == cur)
+            ++i;
+    } else {
+        // to the start of this letter's group, or if already there, to the start of the previous one
+        while (i > 0 && L(i - 1) == cur)
+            --i;
+        if (i == m_gameIndex && i > 0) {
+            const QString prev = L(--i);
+            while (i > 0 && L(i - 1) == prev)
+                --i;
+        }
+    }
+    setGame(i);
+}
+
+void Nav::selectSystem(int index)
+{
+    if (index != m_systemIndex)
+        setSystem(index, true);
+}
+
+void Nav::openSystem(int index)
+{
+    if (Library::instance()->systemCount() == 0)
+        return;
+    selectSystem(index);
+    if (m_view != u"games") {
+        m_view = QStringLiteral("games");
+        emit viewChanged();
+    }
+}
+
+void Nav::selectGame(int index)
+{
+    setGame(index);
+}
+
+void Nav::launchGame(int index)
+{
+    setGame(index);
+    const int id = currentGameId();
+    if (id >= 0)
+        Launcher::instance()->launch(id);
+}
+
+void Nav::action(const QString &a)
+{
+    if (Launcher::instance()->busy())
+        return;
+
+    if (m_menuOpen) {
+        const int n = int(m_menuItems.size());
+        if (a == u"up" || a == u"left")
+            m_menuIndex = (m_menuIndex + n - 1) % n;
+        else if (a == u"down" || a == u"right")
+            m_menuIndex = (m_menuIndex + 1) % n;
+        else if (a == u"accept")
+            return activateMenu(m_menuIndex);
+        else if (a == u"back" || a == u"menu")
+            return closeMenu();
+        emit menuChanged();
+        return;
+    }
+    if (a == u"menu")
+        return openMenu();
+
+    if (m_view == u"systems") {
+        const int c = std::max(1, m_systemColumns);
+        if (a == u"left" || a == u"prevSystem" || (c == 1 && a == u"up"))
+            setSystem(m_systemIndex - 1, true);
+        else if (a == u"right" || a == u"nextSystem" || (c == 1 && a == u"down"))
+            setSystem(m_systemIndex + 1, true);
+        else if (a == u"up")
+            setSystem(std::max(0, m_systemIndex - c), true);
+        else if (a == u"down")
+            setSystem(std::min(Library::instance()->systemCount() - 1, m_systemIndex + c), true);
+        else if (a == u"accept")
+            openSystem(m_systemIndex);
+        return;
+    }
+
+    // games
+    const int c = std::max(1, m_gameColumns);
+    if (m_gameHorizontal && (a == u"left" || a == u"right" || a == u"up" || a == u"down")) {
+        if (a == u"left")
+            moveGame(-1, true);
+        else if (a == u"right")
+            moveGame(1, true);
+        else
+            jumpLetter(a == u"up" ? -1 : 1);
+        return;
+    }
+    if (a == u"up")
+        moveGame(-c, c == 1);
+    else if (a == u"down")
+        moveGame(c, c == 1);
+    else if (a == u"left")
+        c > 1 ? moveGame(-1, false) : jumpLetter(-1);
+    else if (a == u"right")
+        c > 1 ? moveGame(1, false) : jumpLetter(1);
+    else if (a == u"pageUp")
+        moveGame(-std::max(1, m_pageSize), false);
+    else if (a == u"pageDown")
+        moveGame(std::max(1, m_pageSize), false);
+    else if (a == u"prevSystem")
+        setSystem(m_systemIndex - 1, true);
+    else if (a == u"nextSystem")
+        setSystem(m_systemIndex + 1, true);
+    else if (a == u"accept")
+        launchGame(m_gameIndex);
+    else if (a == u"back" || a == u"systems") {
+        m_view = QStringLiteral("systems");
+        emit viewChanged();
+    } else if (a == u"favorite") {
+        const int id = currentGameId();
+        if (id >= 0) {
+            const bool on = !Library::instance()->game(id).favorite;
+            Library::instance()->setFavorite(id, on);
+            showToast(on ? QStringLiteral("Added to favorites") : QStringLiteral("Removed from favorites"));
+        }
+    }
+}
+
+void Nav::openMenu()
+{
+    const QString keep = m_menuOpen && m_menuIndex < m_menuItems.size()
+                           ? m_menuItems[m_menuIndex].toMap().value(QStringLiteral("id")).toString() : QString();
+    m_menuItems.clear();
+    const auto add = [this](const char *id, const QString &text) {
+        m_menuItems << QVariantMap{{QStringLiteral("id"), QLatin1String(id)}, {QStringLiteral("text"), text}};
+    };
+    const int id = currentGameId();
+    if (m_view == u"games" && id >= 0)
+        add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
+                                                               : QStringLiteral("Add to favorites"));
+    if (m_dual)
+        add("swap", QStringLiteral("Swap screens"));
+    if (Input::instance()->gamepad())
+        add("swapab", Input::instance()->swapAB() ? QStringLiteral("Swap A and B: on") : QStringLiteral("Swap A and B: off"));
+    add("reload", QStringLiteral("Reload games"));
+    add("quit", QStringLiteral("Quit YukiLaunch"));
+    add("close", QStringLiteral("Close"));
+    m_menuIndex = 0;
+    for (int i = 0; i < m_menuItems.size(); ++i)
+        if (m_menuItems[i].toMap().value(QStringLiteral("id")) == keep)
+            m_menuIndex = i;
+    m_menuOpen = true;
+    emit menuChanged();
+}
+
+void Nav::closeMenu()
+{
+    m_menuOpen = false;
+    emit menuChanged();
+}
+
+void Nav::activateMenu(int index)
+{
+    if (index < 0 || index >= m_menuItems.size())
+        return;
+    const QString id = m_menuItems[index].toMap().value(QStringLiteral("id")).toString();
+    closeMenu();
+    if (id == u"favorite") {
+        action(QStringLiteral("favorite"));
+    } else if (id == u"swap") {
+        emit swapScreensRequested();
+    } else if (id == u"swapab") {
+        Input *in = Input::instance();
+        in->setSwapAB(!in->swapAB());
+        showToast(QStringLiteral("%1 confirms, %2 goes back").arg(in->labels().value(QStringLiteral("accept")).toString(),
+                                                                in->labels().value(QStringLiteral("back")).toString()));
+    } else if (id == u"reload") {
+        showToast(QStringLiteral("Reloading games…"));
+        Library::instance()->reload();
+    } else if (id == u"quit") {
+        emit quitRequested();
+    }
+}
+
+void Nav::showToast(const QString &text)
+{
+    m_toast = text;
+    emit toastChanged();
+    m_toastTimer.start(2600);
+}
+
+void Nav::start(const QString &view, const QString &system, int game)
+{
+    const Library *lib = Library::instance();
+    if (!system.isEmpty()) {
+        const int i = lib->indexOfSystem(system);
+        if (i >= 0)
+            setSystem(i, true);
+    }
+    if (game >= 0)
+        setGame(game);
+    if (view == u"games")
+        openSystem(m_systemIndex);
+}

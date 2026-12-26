@@ -1,0 +1,170 @@
+# YukiLaunch design
+
+## Scaling: one layout, every resolution
+
+Every size in the QML is in units. `Units.u` is an attached property that any item can read: it is 1% of the
+**short side of the window the item is in**, times `general/scale`.
+
+| Screen | u | 4u text |
+|---|---|---|
+| 640x480 | 4.8 px | 19 px |
+| 720x720 | 7.2 px | 29 px |
+| 1920x1080 | 10.8 px | 43 px |
+| 2560x1440 | 14.4 px | 58 px |
+
+The layout is the same on every screen, only sharper. A layout reflows by shape, not by resolution
+(`Units.aspect`, `Units.shape`: tall, square, standard, wide). For example, the games page puts the details above
+the list on a square screen and beside it on a 4:3 or 16:9 one. Each window has its own `u`, so on the RG DS each
+panel scales to itself, and a dock rebuilds the window at the monitor's size.
+
+`Units.px(n)` snaps to whole device pixels so that lines stay crisp. Text uses hinted glyphs while `u < 8`
+(480p and 720p), where pixels are few, and distance-field text above that.
+
+### Same assets
+
+- **Icons, glyphs, logos: vector.** SVG files with `currentColor`. `Config.icon(name, colour)` tints them and
+  they are rasterised at their exact device size. Button glyphs, the battery and the hint pills are drawn
+  shapes, not images.
+- **Art (box art, screenshots, miximages): one file, decoded at the size shown.** `ArtImage` sets the decode size
+  to the item's size in device pixels, rounded up to a multiple of 64. A 640x480 handheld holds a ~300 px decode
+  of a 1280x960 miximage, not the full image. That matters with 1 GB shared with the GPU. A 1440p monitor
+  decodes the same file larger. Rounding to 64 keeps animations from triggering a new decode.
+- **Hidden during a game:** windows release their scene graph and textures (`persistentGraphics(false)`,
+  `releaseResources()`), so the emulator gets that memory back.
+
+## Screens
+
+`WindowManager` chooses the layout from the screens Qt reports. Outputs named HDMI, DP, DVI or VGA count as external.
+- **auto (default):** dual with two built-in screens and nothing external, single otherwise.
+- **single:** the external screen if one is plugged in (`screens/prefer_external`, default true), else the primary
+  screen. `screens/single` names an output.
+- **dual:** `Top.qml` goes on `screens/top` and `Bottom.qml` on `screens/bottom` (output names; default: the first
+  two built-in screens). The menu's "Swap screens" and `screens/swap` flip them.
+
+When screens are plugged in or removed, the windows are rebuilt about 0.8 s later, or after the game if one is running.
+
+All windows bind to the same `Nav`, so the top screen follows whatever the bottom one selects, by touch or by pad.
+Pad and keyboard input works the same in every layout.
+
+The DS/3DS layout: the top screen shows the selection large (the system card, or the game's art and details).
+The bottom screen is a touch carousel (`DsCarousel.qml`): one row of system tiles or box-art tiles, the selected
+one centred at full size and its neighbours smaller and dimmer. Left and right step through it; in games, up and
+down jump by letter (`Nav.gameHorizontal`). Swipe to scroll and the centred tile is selected. Tap a tile to select
+it, and tap the selected one to open or launch it. Drag the scrubber under the row to jump through a long list;
+the current letter shows while you drag.
+
+The dual layout always uses YukiLaunch's own look. ES-DE themes are laid out for one screen, so with
+`general/theme=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
+
+## ES-DE compatibility (read-only)
+
+| What | Where | Notes |
+|---|---|---|
+| Systems | `/usr/share/es-de/resources/systems/linux/es_systems.xml`, `~/ES-DE/custom_systems/es_systems.xml` | custom replaces by name; sorted by full name; systems with no games are hidden |
+| Find rules | same folders, `es_find_rules.xml` | systempath, staticpath (with `*`), corepath; built-in fallback if ES-DE is absent |
+| Settings | `~/ES-DE/settings/es_settings.xml` | ROMDirectory, MediaDirectory, ShowHiddenGames, FavoritesFirst |
+| Gamelists | `~/ES-DE/gamelists/<system>/gamelist.xml` (or the ROM folder) | name, desc, rating, date, developer, publisher, genre, players, favorite, hidden, playcount, lastplayed, altemulator, alternativeEmulator |
+| Media | `~/ES-DE/downloaded_media/<system>/<type>/<rom path without extension>.*` | covers, miximages, screenshots, titlescreens, marquees, fanart, 3dboxes, backcovers, physicalmedia, videos |
+
+Launch commands are split into words before variables are expanded, and run without a shell, so paths with spaces
+or quotes need no escaping. Supported variables:
+- `%EMULATOR_*%`, `%CORE_*%` (the first core folder that has the named file)
+- `%ROM%`, `%ROMRAW%`, `%ROMPATH%`, `%BASENAME%`, `%FILENAME%`, `%GAMEDIR%`, `%EMUDIR%`, `%ESPATH%`
+- `%STARTDIR%=` (with `%EMUDIR%`, `%GAMEDIR%` or `%GAMEENTRYDIR%`)
+
+ES-DE-only switches (`%RUNINBACKGROUND%`, `%HIDEWINDOW%`, `%INJECT%`, ...) are dropped. The command is the game's
+alternative emulator if set, then the system's, then the first one listed.
+
+ES-DE's files are never written. Favourites changed in YukiLaunch and play history go to
+`~/.local/share/yukilaunch/state.json`, on top of ES-DE's flags. The last launch's output is in `launch.log` next to it.
+
+Differences from ES-DE today:
+- Games in subfolders are listed flat; there are no folder entries.
+- No custom collections, only Favorites and Recently played.
+- No scraper: use ES-DE, or `teknix-scrape`.
+- No video previews.
+
+## Themes
+
+`general/theme=<name>` looks in `~/.local/share/yukilaunch/themes/<name>/` and then `/usr/share/yukilaunch/themes/<name>/`:
+- `theme.json`: colours (merged key by key over the built-in ones), `font`, `radius` (in units), `backdrop`,
+  `background` (an image in the theme folder).
+- `icons/<name>.svg`: replaces a built-in icon. Use `currentColor` to keep it tintable.
+- `systems/<system>.svg|png`: system logos (also `general/logos=<folder>`). Without a logo, cards show the
+  system name.
+- `Single.qml`, `Top.qml`, `Bottom.qml`: replace a whole screen. They `import Yuki` and can use the same `Nav`,
+  `Library`, `Units` and the built-in components.
+
+### ES-DE themes
+
+`general/theme=es-de` uses the theme ES-DE is set to (`Theme` in es_settings.xml); `general/theme=es-de:<name>`
+picks one. Themes are looked for in `esde/themes_dir`, `<ES-DE home>/themes`, `$ESDE_RESOURCES_DIR/../themes`,
+`/usr/share/es-de/themes` and `/usr/local/share/es-de/themes`. Tested with linear-es-de, modern-es-de and
+slate-es-de (including its per-system folders).
+
+`src/esdetheme.*` reads theme.xml: includes, variables (`${system.theme}` and the rest), variant, colorScheme,
+fontSize, language and aspectRatio blocks, and capabilities.xml. Variant, colour scheme and font size come from
+`[esde]`, then ES-DE's own Theme* settings, then the theme's first. The aspect ratio is the theme's nearest to the
+window. Each element becomes a QML component in `qml/Es*.qml`, placed with the theme's pos, size and origin as
+fractions of the window, so a theme scales the same way the built-in one does.
+
+| Supported | |
+|---|---|
+| image, video | video shows its `imageType` still (screenshot, miximage, titlescreen); no playback |
+| text, datetime, gamelistinfo, clock | theme fonts, case, line spacing, relative dates |
+| textlist, carousel | carousel: horizontal and vertical, item scale, opacity, per-system art |
+| rating, badges, helpsystem, systemstatus | badges: favorite and altemulator |
+
+Not supported yet: grid, animations and transitions, Lottie and GIF, `gameselector` with more than one entry,
+the screensaver and the theme's menu colours (menus stay YukiLaunch's). Tinted images (`color`) go through the
+`image://tint/` provider, which multiplies on the CPU at decode size, so it works on every renderer.
+
+ES-DE themes are only used in the single-screen layout: a dual-screen device keeps its DS/3DS layout (see Screens).
+
+## Settings
+
+`/etc/yukilaunch/config.ini` (the board's defaults), then `~/.config/yukilaunch/config.ini`, then `--set section/key=value`.
+
+```ini
+[general]
+theme=default
+scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
+clock24=true
+logos=             ; folder of <system>.svg|png
+
+[screens]
+layout=auto        ; auto | single | dual
+top=               ; output names
+bottom=
+single=
+swap=false
+prefer_external=true
+
+[input]
+labels=auto        ; auto (SDL's) | nintendo (A on the right) | xbox: for pads SDL does not know
+confirm=auto       ; auto (the button labelled A) | south | east
+swap_ab=false      ; confirm on the other button: the menu's "Swap A and B" (saved in the user's config.ini)
+
+[esde]
+themes_dir=        ; extra folder of ES-DE themes
+variant=           ; theme variant, colour scheme, font size, aspect ratio, language
+color_scheme=      ; empty: ES-DE's own settings, then the theme's first
+font_size=
+aspect_ratio=      ; empty: the theme's nearest to the window
+language=
+```
+
+## Code
+
+| File | |
+|---|---|
+| `src/units.*` | the scaling model (`Units` attached property) |
+| `src/esde.*` | ES-DE files: systems, find rules, settings, gamelists, launch commands |
+| `src/library.*` | scanning (worker thread), media matching, collections, state.json |
+| `src/nav.*` | view state, input actions, menu, system and game models |
+| `src/launcher.*` | runs the emulator, hides the windows while it runs |
+| `src/input.*` | keyboard and SDL3 gamepads, key repeat, button labels |
+| `src/windows.*` | screen layout, windows, docking, screenshots |
+| `src/esdetheme.*` | ES-DE theme.xml parser and the element model |
+| `src/tintprovider.*` | `image://tint/`: colour-multiplied images |
+| `qml/` | `Single`, `Top`, `Bottom` and their components; `Es*.qml`: ES-DE theme elements |

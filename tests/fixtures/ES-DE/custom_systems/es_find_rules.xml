@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<ruleList>
+    <emulator name="RETROARCH">
+        <rule type="systempath"><entry>echo</entry></rule>
+    </emulator>
+    <core name="RETROARCH">
+        <rule type="corepath"><entry>/nonexistent/cores</entry><entry>%FIXTURE%/cores</entry></rule>
+    </core>
+</ruleList>

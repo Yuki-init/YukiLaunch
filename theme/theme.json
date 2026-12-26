@@ -1,0 +1,19 @@
+{
+    "name": "Yuki",
+    "colors": {
+        "bg": "#0c111d",
+        "bg2": "#16203a",
+        "surface": "#182239",
+        "surface2": "#223154",
+        "selection": "#2c4777",
+        "accent": "#8fd3ff",
+        "text": "#eef3fb",
+        "dim": "#91a0ba",
+        "favorite": "#ffd36b",
+        "danger": "#ff8f8f",
+        "shade": "#cc060a12"
+    },
+    "font": "",
+    "radius": 1.6,
+    "backdrop": true
+}

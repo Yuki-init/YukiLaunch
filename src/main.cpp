@@ -1,0 +1,110 @@
+// YukiLaunch: a game launcher for handhelds, from 3.5" 640x480 panels to 1440p monitors and dual-screen devices.
+#include "config.h"
+#include "device.h"
+#include "esde.h"
+#include "esdetheme.h"
+#include "input.h"
+#include "launcher.h"
+#include "tintprovider.h"
+#include "library.h"
+#include "nav.h"
+#include "windows.h"
+
+#include <QCommandLineParser>
+#include <QGuiApplication>
+#include <QQmlEngine>
+#include <QTextStream>
+#include <QTimer>
+
+int main(int argc, char *argv[])
+{
+    // Qt Quick sizes its texture atlas (glyphs, small images) to the next power of two above the window: 4096 px
+    // wide at 1440p, 32 MB of GPU memory. 1024x1024 holds what a launcher needs (measured: tests/bench/compare.sh).
+    if (!qEnvironmentVariableIsSet("QSG_ATLAS_WIDTH"))
+        qputenv("QSG_ATLAS_WIDTH", "1024");
+    if (!qEnvironmentVariableIsSet("QSG_ATLAS_HEIGHT"))
+        qputenv("QSG_ATLAS_HEIGHT", "1024");
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setApplicationName(QStringLiteral("yukilaunch"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("YukiLaunch"));
+    QGuiApplication::setApplicationVersion(QStringLiteral(YUKI_VERSION));
+    QGuiApplication::setDesktopFileName(QStringLiteral("yukilaunch")); // the Wayland app_id
+
+    QCommandLineParser p;
+    p.setApplicationDescription(QStringLiteral("YukiLaunch, a game launcher that reads ES-DE's systems, gamelists and media."));
+    p.addHelpOption();
+    p.addVersionOption();
+    const QCommandLineOption layoutOpt(QStringLiteral("layout"), QStringLiteral("Screen layout: auto, single or dual."), QStringLiteral("layout"));
+    const QCommandLineOption windowedOpt(QStringLiteral("windowed"), QStringLiteral("Windows of this size instead of fullscreen, e.g. 640x480 (for testing; dual gives two)."), QStringLiteral("WxH"));
+    const QCommandLineOption homeOpt(QStringLiteral("esde-home"), QStringLiteral("ES-DE's data folder (default $ESDE_APPDATA_DIR or ~/ES-DE)."), QStringLiteral("dir"));
+    const QCommandLineOption romOpt(QStringLiteral("rom-dir"), QStringLiteral("ROM folder, over ES-DE's ROMDirectory setting."), QStringLiteral("dir"));
+    const QCommandLineOption mediaOpt(QStringLiteral("media-dir"), QStringLiteral("Media folder, over ES-DE's MediaDirectory setting."), QStringLiteral("dir"));
+    const QCommandLineOption setOpt(QStringLiteral("set"), QStringLiteral("A setting, as in config.ini: section/key=value. Repeatable."), QStringLiteral("key=value"));
+    const QCommandLineOption dryOpt(QStringLiteral("dry-run"), QStringLiteral("Print launch commands instead of running them."));
+    const QCommandLineOption viewOpt(QStringLiteral("view"), QStringLiteral("Start in this view: systems or games."), QStringLiteral("view"));
+    const QCommandLineOption systemOpt(QStringLiteral("system"), QStringLiteral("Start on this system (ES-DE name, e.g. snes)."), QStringLiteral("name"));
+    const QCommandLineOption gameOpt(QStringLiteral("game"), QStringLiteral("Start on this game (index in the list)."), QStringLiteral("n"));
+    const QCommandLineOption shotOpt(QStringLiteral("screenshot"), QStringLiteral("Save each window to DIR/<prefix><role>.png once loaded, then quit."), QStringLiteral("dir"));
+    const QCommandLineOption prefixOpt(QStringLiteral("shot-prefix"), QStringLiteral("File name prefix for --screenshot."), QStringLiteral("prefix"));
+    const QCommandLineOption actionsOpt(QStringLiteral("actions"), QStringLiteral("Comma-separated input actions to play once loaded (testing), e.g. down,down,accept."), QStringLiteral("list"));
+    p.addOptions({actionsOpt, layoutOpt, windowedOpt, homeOpt, romOpt, mediaOpt, setOpt, dryOpt, viewOpt, systemOpt, gameOpt, shotOpt, prefixOpt});
+    p.process(app);
+
+    Config::instance()->load(p.values(setOpt));
+    Library *lib = Library::instance();
+    lib->setOverrides(p.value(homeOpt), p.value(romOpt), p.value(mediaOpt));
+    const QString themeSetting = Config::instance()->value(QStringLiteral("general/theme"), QStringLiteral("default"));
+    if (themeSetting.startsWith(QStringLiteral("es-de")))
+        EsTheme::instance()->load(themeSetting, esde::paths(p.value(homeOpt), {}, {}).home);
+    Nav *nav = Nav::instance();
+    Launcher::instance()->setDryRun(p.isSet(dryOpt));
+    Device::instance();
+    Input *input = Input::instance();
+    input->init();
+    QObject::connect(input, &Input::action, nav, &Nav::action);
+    QObject::connect(nav, &Nav::quitRequested, &app, &QCoreApplication::quit);
+
+    QSize windowed;
+    if (p.isSet(windowedOpt)) {
+        const QStringList wh = p.value(windowedOpt).split(u'x');
+        if (wh.size() == 2)
+            windowed = QSize(wh[0].toInt(), wh[1].toInt());
+    }
+
+    QQmlEngine engine;
+    engine.addImageProvider(QStringLiteral("tint"), new TintProvider);
+    QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
+    WindowManager wm(&engine, p.value(layoutOpt), windowed);
+
+    bool first = true;
+    QObject::connect(lib, &Library::loaded, &app, [&] {
+        if (!first)
+            return;
+        first = false;
+        nav->start(p.value(viewOpt), p.value(systemOpt), p.isSet(gameOpt) ? p.value(gameOpt).toInt() : -1);
+        const QStringList actions = p.value(actionsOpt).split(u',', Qt::SkipEmptyParts);
+        int delay = 0;
+        for (const QString &a : actions) {
+            delay += 60;
+            QTimer::singleShot(delay, nav, [nav, a] {
+                nav->action(a.trimmed());
+                QTextStream(stdout) << "after " << a.trimmed() << ": view=" << nav->view()
+                                    << " system=" << nav->system().value(QStringLiteral("name")).toString()
+                                    << " game=" << nav->game().value(QStringLiteral("name")).toString() << Qt::endl;
+            });
+        }
+        if (p.isSet(shotOpt)) {
+            // time for asynchronous image loads and the page fades
+            QTimer::singleShot(delay + 1200, &app, [&] {
+                const bool ok = wm.screenshot(p.value(shotOpt), p.value(prefixOpt));
+                QCoreApplication::exit(ok ? 0 : 1);
+            });
+        } else if (!actions.isEmpty()) {
+            QTimer::singleShot(delay + 800, &app, [] { QCoreApplication::exit(0); });
+        }
+    });
+
+    wm.build();
+    lib->reload();
+    return app.exec();
+}

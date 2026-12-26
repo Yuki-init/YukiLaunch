@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<bool name="ShowHiddenGames" value="false" />
+<bool name="FavoritesFirst" value="true" />
+<string name="ROMDirectory" value="" />

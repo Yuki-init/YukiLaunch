@@ -1,0 +1,155 @@
+#pragma once
+// Nav: where the user is (view, system, game, menu) and what each input action does. Every window binds to the
+// same Nav, so on a dual-screen device the top screen follows what the bottom screen selects, whichever screen
+// was touched or whichever pad button was pressed.
+#include <QAbstractListModel>
+#include <QHash>
+#include <QObject>
+#include <QTimer>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+class SystemModel : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("from Nav.systems")
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged) // changes when rows change: for get() bindings
+public:
+    explicit SystemModel(QObject *parent = nullptr);
+    Q_INVOKABLE QVariantMap get(int row) const;
+    int revision() const { return m_revision; }
+signals:
+    void revisionChanged();
+public:
+    enum Role { NameRole = Qt::UserRole + 1, FullNameRole, PlatformRole, CountRole, LogoRole, KindRole, FavoritesRole };
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void reset() { beginResetModel(); endResetModel(); }
+
+private:
+    int m_revision = 0;
+};
+
+class GameModel : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("from Nav.games")
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged) // changes when rows change: for get() bindings
+public:
+    explicit GameModel(QObject *parent = nullptr);
+    Q_INVOKABLE QVariantMap get(int row) const;
+    int revision() const { return m_revision; }
+signals:
+    void revisionChanged();
+public:
+    enum Role { IdRole = Qt::UserRole + 1, NameRole, FavoriteRole, SystemNameRole, CoverRole, LetterRole, MediaRole };
+    int rowCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void setIds(const QList<int> &ids);
+    const QList<int> &ids() const { return m_ids; }
+
+private:
+    QList<int> m_ids;
+    int m_revision = 0;
+};
+
+class Nav : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(QString view READ view NOTIFY viewChanged)
+    Q_PROPERTY(int systemIndex READ systemIndex NOTIFY systemIndexChanged)
+    Q_PROPERTY(int gameIndex READ gameIndex NOTIFY gameIndexChanged)
+    Q_PROPERTY(QVariantMap system READ system NOTIFY systemIndexChanged)
+    Q_PROPERTY(QVariantMap game READ game NOTIFY gameChanged)
+    Q_PROPERTY(QObject *systems READ systems CONSTANT)
+    Q_PROPERTY(QObject *games READ games CONSTANT)
+    Q_PROPERTY(int gameCount READ gameCount NOTIFY systemIndexChanged)
+    // Set by the layout: a grid moves by rows on up/down; a list (1 column) jumps by letter on left/right.
+    Q_PROPERTY(int systemColumns MEMBER m_systemColumns NOTIFY layoutChanged)
+    Q_PROPERTY(int gameColumns MEMBER m_gameColumns NOTIFY layoutChanged)
+    Q_PROPERTY(int pageSize MEMBER m_pageSize NOTIFY layoutChanged)
+    // a horizontal carousel of games (ES-DE themes): left/right move one game, up/down jump by letter
+    Q_PROPERTY(bool gameHorizontal MEMBER m_gameHorizontal NOTIFY layoutChanged)
+    Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)
+    Q_PROPERTY(QVariantList menuItems READ menuItems NOTIFY menuChanged)
+    Q_PROPERTY(int menuIndex READ menuIndex NOTIFY menuChanged)
+    Q_PROPERTY(QString toast READ toast NOTIFY toastChanged)
+    Q_PROPERTY(bool dual READ dual NOTIFY dualChanged)
+
+public:
+    static Nav *instance();
+    static Nav *create(QQmlEngine *, QJSEngine *);
+
+    QString view() const { return m_view; }
+    int systemIndex() const { return m_systemIndex; }
+    int gameIndex() const { return m_gameIndex; }
+    QVariantMap system() const;
+    QVariantMap game() const;
+    QObject *systems() const { return m_systems; }
+    QObject *games() const { return m_games; }
+    int gameCount() const { return m_games->rowCount(); }
+    bool menuOpen() const { return m_menuOpen; }
+    QVariantList menuItems() const { return m_menuItems; }
+    int menuIndex() const { return m_menuIndex; }
+    QString toast() const { return m_toast; }
+    bool dual() const { return m_dual; }
+    void setDual(bool d);
+
+    // up down left right accept back favorite menu pageUp pageDown prevSystem nextSystem systems
+    Q_INVOKABLE void action(const QString &name);
+    Q_INVOKABLE void selectSystem(int index);
+    Q_INVOKABLE void openSystem(int index);
+    Q_INVOKABLE void selectGame(int index);
+    Q_INVOKABLE void launchGame(int index);
+    Q_INVOKABLE void activateMenu(int index);
+    Q_INVOKABLE void showToast(const QString &text);
+
+    // start state for --view/--system/--game (screenshots, tests)
+    void start(const QString &view, const QString &system, int game);
+
+signals:
+    void viewChanged();
+    void systemIndexChanged();
+    void gameIndexChanged();
+    void gameChanged();
+    void layoutChanged();
+    void menuChanged();
+    void toastChanged();
+    void dualChanged();
+    void swapScreensRequested();
+    void quitRequested();
+
+private:
+    Nav();
+    void sync();
+    void setSystem(int index, bool keepView);
+    void setGame(int index);
+    void moveGame(int delta, bool wrap);
+    void jumpLetter(int dir);
+    void openMenu();
+    void closeMenu();
+    int currentGameId() const;
+
+    SystemModel *m_systems;
+    GameModel *m_games;
+    QString m_view = QStringLiteral("systems");
+    int m_systemIndex = 0, m_gameIndex = 0;
+    int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
+    bool m_gameHorizontal = false;
+    QHash<QString, int> m_lastGame; // system -> game id
+    bool m_menuOpen = false;
+    QVariantList m_menuItems;
+    int m_menuIndex = 0;
+    QString m_toast;
+    QTimer m_toastTimer;
+    bool m_dual = false;
+};

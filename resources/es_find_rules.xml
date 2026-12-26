@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!-- YukiLaunch's fallback find rules, used only when ES-DE's own es_find_rules.xml is not installed.
+     ES-DE's file (and ~/ES-DE/custom_systems/es_find_rules.xml) wins when present. -->
+<ruleList>
+    <emulator name="RETROARCH">
+        <rule type="systempath"><entry>retroarch</entry></rule>
+        <rule type="staticpath"><entry>/var/lib/flatpak/exports/bin/org.libretro.RetroArch</entry></rule>
+    </emulator>
+    <core name="RETROARCH">
+        <rule type="corepath">
+            <entry>~/.config/retroarch/cores</entry>
+            <entry>/usr/lib/libretro</entry>
+            <entry>/usr/lib64/libretro</entry>
+            <entry>/usr/local/lib/libretro</entry>
+            <entry>/usr/lib/aarch64-linux-gnu/libretro</entry>
+        </rule>
+    </core>
+    <emulator name="OS-SHELL">
+        <rule type="systempath"><entry>bash</entry><entry>sh</entry></rule>
+    </emulator>
+    <emulator name="MELONDS">
+        <rule type="systempath"><entry>melonDS</entry><entry>melonds</entry></rule>
+    </emulator>
+    <emulator name="PPSSPP">
+        <rule type="systempath"><entry>PPSSPPSDL</entry><entry>ppsspp</entry></rule>
+    </emulator>
+    <emulator name="DOLPHIN">
+        <rule type="systempath"><entry>dolphin-emu</entry></rule>
+    </emulator>
+    <emulator name="DUCKSTATION">
+        <rule type="systempath"><entry>duckstation-qt</entry><entry>duckstation-nogui</entry></rule>
+    </emulator>
+    <emulator name="FLYCAST">
+        <rule type="systempath"><entry>flycast</entry></rule>
+    </emulator>
+    <emulator name="PCSX2">
+        <rule type="systempath"><entry>pcsx2-qt</entry><entry>pcsx2</entry></rule>
+    </emulator>
+</ruleList>

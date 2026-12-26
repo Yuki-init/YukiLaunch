@@ -1,0 +1,34 @@
+/build/
+/build-*/
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.code-workspace
+.fleet/
+.zed/
+*.swp
+*.swo
+*~
+.#*
+\#*#
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI coding assistants
+.claude/
+CLAUDE.local.md
+.cursor/
+.cursorrules
+.aider*
+.continue/
+.codeium/
+.windsurf/
+.windsurfrules
+.copilot/
+.gemini/
+.codex/
+.roo/
+.cline/
+.clinerules

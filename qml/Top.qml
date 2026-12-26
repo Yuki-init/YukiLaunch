@@ -1,0 +1,86 @@
+import QtQuick
+
+// Dual screen, top (DS/3DS style): what is selected on the bottom screen, large. Display only. ES-DE themes
+// are not used on two screens (they are laid out for one): docked to a TV, the single window uses them again.
+Window {
+    id: win
+    color: Theme.bg
+
+    Background {
+        anchors.fill: parent
+        backdrop: Nav.view === "games" ? (Nav.game.shot || "") : ""
+    }
+    StatusBar {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Units.px(3.5)
+        z: 1
+    }
+
+    // systems: the selected system, as a big card, with its neighbours peeking in
+    Item {
+        anchors.fill: parent
+        opacity: Nav.view === "systems" ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Row {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: Units.px(4)
+            spacing: Units.px(1.6)
+            Icon { name: "yuki"; color: Theme.accent; size: 5; anchors.verticalCenter: parent.verticalCenter }
+            YText { text: "YukiLaunch"; size: 4; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+        }
+        SystemCard {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: Units.px(2)
+            width: Units.px(64)
+            height: Units.px(56)
+            current: true
+            name: Nav.system.name || ""
+            fullName: Nav.system.fullName || ""
+            count: Nav.system.count || 0
+            logo: Nav.system.logo || ""
+            kind: Nav.system.kind || "system"
+            textSize: 7
+        }
+        YText {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: Units.px(4)
+            text: (Nav.systemIndex + 1) + " / " + Library.systemCount
+            size: 3
+            muted: true
+        }
+    }
+
+    GameDetails {
+        anchors.fill: parent
+        anchors.margins: Units.px(5)
+        anchors.topMargin: Units.px(11)
+        horizontal: Units.aspect >= 1.2
+        opacity: Nav.view === "games" ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+    }
+    YText {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.margins: Units.px(4)
+        visible: Nav.view === "games"
+        text: Nav.system.fullName || ""
+        size: 3.6
+        color: Theme.accent
+        font.bold: true
+    }
+
+    StateOverlay { detail: false }
+    LaunchOverlay {}
+    Rectangle { // dims while the menu is open below
+        anchors.fill: parent
+        color: Theme.shade
+        opacity: Nav.menuOpen ? 0.7 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+    }
+}

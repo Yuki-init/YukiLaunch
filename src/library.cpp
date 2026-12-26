@@ -1,0 +1,367 @@
+#include "library.h"
+
+#include <QCollator>
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQmlEngine>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QtConcurrent>
+#include <algorithm>
+
+struct ScanResult
+{
+    esde::Paths paths;
+    esde::FindRules rules;
+    QList<System> systems;
+    QList<Game> games;
+};
+
+static const QStringList kMediaTypes = {
+    QStringLiteral("covers"), QStringLiteral("miximages"), QStringLiteral("screenshots"), QStringLiteral("titlescreens"),
+    QStringLiteral("marquees"), QStringLiteral("fanart"), QStringLiteral("3dboxes"), QStringLiteral("backcovers"),
+    QStringLiteral("physicalmedia"), QStringLiteral("videos"),
+};
+
+static bool matchesExtension(const QString &name, const QStringList &exts)
+{
+    for (const QString &e : exts)
+        if (name.endsWith(e)) // case-sensitive, as ES-DE (its lists carry both .zip and .ZIP)
+            return true;
+    return false;
+}
+
+// ES-DE's scan: files with the system's extensions, in subfolders too; a folder whose name has one of the
+// extensions is a game itself (e.g. "Game.ps3"); a folder with noload.txt is skipped. Hidden files are skipped.
+static void scanDir(const QString &dir, const QStringList &exts, int depth, QStringList &out)
+{
+    if (depth > 8 || QFileInfo::exists(dir + QStringLiteral("/noload.txt")))
+        return;
+    const QFileInfoList entries = QDir(dir).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &fi : entries) {
+        const bool match = matchesExtension(fi.fileName(), exts);
+        if (fi.isDir()) {
+            if (match)
+                out << fi.absoluteFilePath();
+            else
+                scanDir(fi.absoluteFilePath(), exts, depth + 1, out);
+        } else if (match) {
+            out << fi.absoluteFilePath();
+        }
+    }
+}
+
+static QString stemOf(const QString &relative)
+{
+    const qsizetype slash = relative.lastIndexOf(u'/');
+    const QString file = relative.mid(slash + 1);
+    const qsizetype dot = file.lastIndexOf(u'.');
+    return relative.left(slash + 1) + (dot > 0 ? file.left(dot) : file);
+}
+
+static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride)
+{
+    ScanResult r;
+    r.paths = esde::paths(homeOverride, romOverride, mediaOverride);
+    r.rules = esde::loadFindRules(r.paths.home);
+    const QList<esde::SystemDef> defs = esde::loadSystems(r.paths.home, nullptr);
+
+    for (const esde::SystemDef &def : defs) {
+        QString dir = def.path;
+        dir.replace(QStringLiteral("%ROMPATH%"), r.paths.romDir);
+        dir = QDir::cleanPath(esde::expandHome(dir));
+        if (!QFileInfo(dir).isDir() || def.commands.isEmpty())
+            continue;
+        QStringList files;
+        scanDir(dir, def.extensions, 0, files);
+        if (files.isEmpty())
+            continue;
+
+        QString gl = r.paths.home + QStringLiteral("/gamelists/") + def.name + QStringLiteral("/gamelist.xml");
+        if (!QFileInfo::exists(gl))
+            gl = dir + QStringLiteral("/gamelist.xml");
+        const esde::Gamelist meta = esde::loadGamelist(gl, dir);
+
+        System sys;
+        sys.def = def;
+        sys.dir = dir;
+        sys.altLabel = meta.altEmulator;
+        QHash<QString, int> byStem;
+        const QDir base(dir);
+        for (const QString &f : std::as_const(files)) {
+            const esde::GamelistEntry e = meta.games.value(QDir::cleanPath(f));
+            if (e.hidden && !r.paths.showHidden)
+                continue;
+            Game g;
+            g.path = f;
+            g.stem = stemOf(base.relativeFilePath(f));
+            g.system = def.name;
+            g.name = e.name.isEmpty() ? QFileInfo(g.stem).fileName() : e.name;
+            g.desc = e.desc;
+            g.developer = e.developer;
+            g.publisher = e.publisher;
+            g.genre = e.genre;
+            g.players = e.players;
+            g.year = e.releaseDate.left(4) == u"1970" ? QString() : e.releaseDate.left(4);
+            g.altEmulator = e.altEmulator;
+            if (const QDateTime rd = QDateTime::fromString(e.releaseDate.left(8), QStringLiteral("yyyyMMdd")); rd.isValid() && !g.year.isEmpty())
+                g.released = rd.toMSecsSinceEpoch();
+            g.rating = e.rating;
+            g.esdeFavorite = g.favorite = e.favorite;
+            g.esdePlayCount = g.playCount = e.playCount;
+            g.esdeLastPlayed = g.lastPlayed = e.lastPlayed;
+            byStem.insert(g.stem, int(r.games.size()));
+            sys.games << int(r.games.size());
+            r.games << g;
+        }
+        if (sys.games.isEmpty())
+            continue;
+
+        // Media: one directory listing per type, matched to games by stem, instead of a stat per game and type.
+        for (const QString &type : kMediaTypes) {
+            const QString mdir = r.paths.mediaDir + u'/' + def.name + u'/' + type;
+            if (!QFileInfo(mdir).isDir())
+                continue;
+            const QDir mbase(mdir);
+            QDirIterator it(mdir, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QString f = it.next();
+                const auto hit = byStem.constFind(stemOf(mbase.relativeFilePath(f)));
+                if (hit != byStem.constEnd() && !r.games[*hit].media.contains(type))
+                    r.games[*hit].media.insert(type, f);
+            }
+        }
+        r.systems << sys;
+    }
+    return r;
+}
+
+Library *Library::instance()
+{
+    static Library *l = new Library;
+    return l;
+}
+
+Library *Library::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(instance(), QJSEngine::CppOwnership);
+    return instance();
+}
+
+Library::Library()
+{
+    loadState();
+}
+
+void Library::setOverrides(const QString &home, const QString &romDir, const QString &mediaDir)
+{
+    m_homeOverride = home;
+    m_romOverride = romDir;
+    m_mediaOverride = mediaDir;
+}
+
+void Library::reload()
+{
+    if (m_loading) {
+        m_reloadQueued = true;
+        return;
+    }
+    m_loading = true;
+    emit loadingChanged();
+    if (!m_watcher) {
+        m_watcher = new QFutureWatcher<ScanResult>(this);
+        connect(m_watcher, &QFutureWatcher<ScanResult>::finished, this, [this] {
+            apply(m_watcher->result());
+            m_loading = false;
+            emit loadingChanged();
+            emit loaded();
+            if (m_reloadQueued) {
+                m_reloadQueued = false;
+                reload();
+            }
+        });
+    }
+    m_watcher->setFuture(QtConcurrent::run(scan, m_homeOverride, m_romOverride, m_mediaOverride));
+}
+
+void Library::apply(ScanResult &&r)
+{
+    m_paths = r.paths;
+    m_rules = r.rules;
+    m_real = std::move(r.systems);
+    m_games = std::move(r.games);
+    for (Game &g : m_games) {
+        if (auto f = m_favState.constFind(g.path); f != m_favState.constEnd())
+            g.favorite = *f;
+        if (auto p = m_playState.constFind(g.path); p != m_playState.constEnd()) {
+            g.playCount = std::max(g.esdePlayCount, p->first);
+            g.lastPlayed = std::max(g.esdeLastPlayed, p->second);
+        }
+    }
+    qInfo("yukilaunch: %lld systems, %lld games (ROMs %s, ES-DE %s)", qlonglong(m_real.size()), qlonglong(m_games.size()),
+          qPrintable(m_paths.romDir), qPrintable(m_paths.home));
+    rebuild();
+}
+
+void Library::rebuild()
+{
+    QCollator coll;
+    coll.setNumericMode(true);
+    coll.setCaseSensitivity(Qt::CaseInsensitive);
+    const auto byName = [&](int a, int b) {
+        const int c = coll.compare(m_games[a].name, m_games[b].name);
+        return c != 0 ? c < 0 : m_games[a].path < m_games[b].path;
+    };
+
+    std::sort(m_real.begin(), m_real.end(), [&](const System &a, const System &b) {
+        return coll.compare(a.def.fullName, b.def.fullName) < 0;
+    });
+    QList<int> favs, recent;
+    for (System &s : m_real) {
+        std::sort(s.games.begin(), s.games.end(), [&](int a, int b) {
+            if (m_paths.favoritesFirst && m_games[a].favorite != m_games[b].favorite)
+                return m_games[a].favorite;
+            return byName(a, b);
+        });
+        for (int id : std::as_const(s.games)) {
+            if (m_games[id].favorite)
+                favs << id;
+            if (m_games[id].lastPlayed > 0)
+                recent << id;
+        }
+    }
+    std::sort(favs.begin(), favs.end(), byName);
+    std::sort(recent.begin(), recent.end(), [&](int a, int b) { return m_games[a].lastPlayed > m_games[b].lastPlayed; });
+    if (recent.size() > 50)
+        recent.resize(50);
+
+    m_systems.clear();
+    if (!favs.isEmpty()) {
+        System s;
+        s.kind = System::Favorites;
+        s.def.name = QStringLiteral("favorites");
+        s.def.fullName = QStringLiteral("Favorites");
+        s.games = favs;
+        m_systems << s;
+    }
+    if (!recent.isEmpty()) {
+        System s;
+        s.kind = System::Recent;
+        s.def.name = QStringLiteral("recent");
+        s.def.fullName = QStringLiteral("Recently played");
+        s.games = recent;
+        m_systems << s;
+    }
+    m_systems << m_real;
+    emit changed();
+}
+
+int Library::indexOfSystem(const QString &name) const
+{
+    for (int i = 0; i < m_systems.size(); ++i)
+        if (m_systems[i].def.name == name)
+            return i;
+    return -1;
+}
+
+const System *Library::realSystem(const QString &name) const
+{
+    for (const System &s : m_real)
+        if (s.def.name == name)
+            return &s;
+    return nullptr;
+}
+
+void Library::setFavorite(int id, bool on)
+{
+    if (id < 0 || id >= m_games.size() || m_games[id].favorite == on)
+        return;
+    m_games[id].favorite = on;
+    if (on == m_games[id].esdeFavorite)
+        m_favState.remove(m_games[id].path);
+    else
+        m_favState.insert(m_games[id].path, on);
+    saveState();
+    rebuild();
+}
+
+void Library::markPlayed(int id)
+{
+    if (id < 0 || id >= m_games.size())
+        return;
+    Game &g = m_games[id];
+    g.playCount += 1;
+    g.lastPlayed = QDateTime::currentMSecsSinceEpoch();
+    m_playState.insert(g.path, {g.playCount, g.lastPlayed});
+    saveState();
+    rebuild();
+}
+
+bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
+{
+    if (id < 0 || id >= m_games.size()) {
+        *error = QStringLiteral("No game");
+        return false;
+    }
+    const Game &g = m_games[id];
+    const System *s = realSystem(g.system);
+    if (!s || s->def.commands.isEmpty()) {
+        *error = QStringLiteral("No launch command for %1").arg(g.system);
+        return false;
+    }
+    // ES-DE's choice: the game's alternative emulator, else the system's, else the first command.
+    QString cmd = s->def.commands.first().command;
+    for (const QString &label : {g.altEmulator, s->altLabel}) {
+        if (label.isEmpty())
+            continue;
+        const auto it = std::find_if(s->def.commands.begin(), s->def.commands.end(),
+                                     [&](const esde::Command &c) { return c.label == label; });
+        if (it != s->def.commands.end()) {
+            cmd = it->command;
+            break;
+        }
+    }
+    return esde::buildCommand(cmd, g.path, m_paths.romDir, m_rules, out, error);
+}
+
+static QString stateFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/state.json");
+}
+
+void Library::loadState()
+{
+    QFile f(stateFile());
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    const QJsonObject favs = o.value(QStringLiteral("favorites")).toObject();
+    for (auto it = favs.begin(); it != favs.end(); ++it)
+        m_favState.insert(it.key(), it.value().toBool());
+    const QJsonObject played = o.value(QStringLiteral("played")).toObject();
+    for (auto it = played.begin(); it != played.end(); ++it) {
+        const QJsonObject p = it.value().toObject();
+        m_playState.insert(it.key(), {p.value(QStringLiteral("count")).toInt(),
+                                      qint64(p.value(QStringLiteral("last")).toDouble())});
+    }
+}
+
+void Library::saveState() const
+{
+    QJsonObject favs, played;
+    for (auto it = m_favState.begin(); it != m_favState.end(); ++it)
+        favs.insert(it.key(), it.value());
+    for (auto it = m_playState.begin(); it != m_playState.end(); ++it)
+        played.insert(it.key(), QJsonObject{{QStringLiteral("count"), it->first}, {QStringLiteral("last"), double(it->second)}});
+    const QString file = stateFile();
+    QDir().mkpath(QFileInfo(file).absolutePath());
+    QSaveFile f(file);
+    if (!f.open(QIODevice::WriteOnly))
+        return;
+    f.write(QJsonDocument(QJsonObject{{QStringLiteral("favorites"), favs}, {QStringLiteral("played"), played}}).toJson());
+    f.commit();
+}
