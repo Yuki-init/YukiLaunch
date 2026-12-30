@@ -170,7 +170,7 @@ QString Library::homeSetting() const
 
 void Library::settingChanged(const QString &key)
 {
-    if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count") {
+    if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count" || key == u"library/sort") {
         rebuild();
         return;
     }
@@ -253,6 +253,17 @@ void Library::rebuild()
         return c != 0 ? c < 0 : m_games[a].path < m_games[b].path;
     };
 
+    // library/sort: games without the value (never played, no rating) come last, by name
+    const QString sort = Config::instance()->value(QStringLiteral("library/sort"), QStringLiteral("name"));
+    const auto sortKey = [&](const Game &g) -> double {
+        return sort == u"played" ? double(g.lastPlayed) : sort == u"time" ? double(g.seconds)
+             : sort == u"rating" ? g.rating : sort == u"newest" ? double(g.year.toInt())
+             : sort == u"oldest" ? (g.year.isEmpty() ? -9999.0 : -double(g.year.toInt())) : 0.0;
+    };
+    const auto bySort = [&](int a, int b) {
+        const double x = sortKey(m_games[a]), y = sortKey(m_games[b]);
+        return x != y ? x > y : byName(a, b);
+    };
     std::sort(m_real.begin(), m_real.end(), [&](const System &a, const System &b) {
         return coll.compare(a.def.fullName, b.def.fullName) < 0;
     });
@@ -268,7 +279,7 @@ void Library::rebuild()
         std::sort(s.games.begin(), s.games.end(), [&](int a, int b) {
             if (m_paths.favoritesFirst && m_games[a].favorite != m_games[b].favorite)
                 return m_games[a].favorite;
-            return byName(a, b);
+            return bySort(a, b);
         });
         for (int id : std::as_const(s.games)) {
             if (m_games[id].favorite)
@@ -277,7 +288,7 @@ void Library::rebuild()
                 recent << id;
         }
     }
-    std::sort(favs.begin(), favs.end(), byName);
+    std::sort(favs.begin(), favs.end(), bySort);
     std::sort(recent.begin(), recent.end(), [&](int a, int b) { return m_games[a].lastPlayed > m_games[b].lastPlayed; });
     const Config *cfg = Config::instance();
     const int most = std::max(1, cfg->value(QStringLiteral("library/recent_count"), QStringLiteral("50")).toInt());

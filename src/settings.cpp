@@ -398,6 +398,10 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Covers and screenshots, as ES-DE's scraper saves them. Now: ") + shortPath(lib->mediaDirectory()));
         rows << folder(S("esde/home"), S("ES-DE data folder"), S("Automatic"),
                        S("Has ES-DE's settings and game lists. YukiLaunch only reads it. Now: ") + shortPath(lib->esdeHome()));
+        rows << choice(S("library/sort"), S("Sort games by"),
+                       {{S("name"), S("Name")}, {S("played"), S("Last played")}, {S("time"), S("Play time")},
+                        {S("rating"), S("Rating")}, {S("newest"), S("Newest first")}, {S("oldest"), S("Oldest first")}},
+                       S("name"), S("Newest and oldest go by the year a game came out."));
         rows << choice(S("library/favorites_first"), S("Favorites first"), sameAsEsde(), {}, S("Lists favorites above a system's other games."));
         rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games hidden here (Start, Game options) or in ES-DE."));
         rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));

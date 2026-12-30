@@ -43,7 +43,7 @@ run reset :controls favorite &
 run all :about up,accept,down,accept &
 run keep :about up,accept,accept &
 run romdir :library "accept,accept,${wait10}down" &
-run recent :library "down,down,down,down,down,right" &
+run recent :library "down,down,down,down,down,down,right" &
 run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
 run oldes :esde "down,down" &
@@ -66,6 +66,8 @@ go() { # go NAME ACTIONS args: its own data folder too
 }
 go gemu menu,down,accept,accept,up,accept,back,accept --system snes --game 4 &
 go ghide "menu,down,accept,down,accept,accept,${wait10}accept,back,${wait10}none" --system gba --game 0 &
+go sortn none --system snes --game 0 --set library/sort=newest --set library/favorites_first=false &
+go sorto none --system snes --game 0 --set library/sort=oldest --set library/favorites_first=false &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -103,6 +105,7 @@ ok "cross: settings open and close in place"   "log cross 'after accept:.*settin
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"
+ok "sorting by year, both ways"                "a=\$(grep -o 'game=.*' $tmp/sortn.log) && b=\$(grep -o 'game=.*' $tmp/sorto.log) && [ -n \"\$a\" ] && [ \"\$a\" != \"\$b\" ]"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
