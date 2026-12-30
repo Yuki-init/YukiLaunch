@@ -83,7 +83,7 @@ void Config::load(const QStringList &overrides)
 
 void Config::applied(const QString &key)
 {
-    if (key.isEmpty() || key == u"general/theme" || key == u"general/backdrop") {
+    if (key.isEmpty() || key == u"general/theme" || key == u"general/layout" || key == u"general/backdrop") {
         loadTheme();
         emit themeChanged();
     }
@@ -228,6 +228,11 @@ void Config::loadTheme()
             }
         }
     }
+    if (const QString l = layoutDir(); !l.isEmpty()) { // a layout with its own idea of it
+        const QVariant b = readJson(l + QStringLiteral("/layout.json")).value(QStringLiteral("backdrop"));
+        if (b.isValid())
+            m_theme.insert(QStringLiteral("backdrop"), b);
+    }
     // general/backdrop: the user's choice over the theme's
     m_theme.insert(QStringLiteral("backdrop"), flag(QStringLiteral("general/backdrop"),
                                                     m_theme.value(QStringLiteral("backdrop")).toBool()));
@@ -284,16 +289,51 @@ QUrl Config::systemLogo(const QString &system) const
     return {};
 }
 
-QUrl Config::themeQml(const QString &file) const
+QString Config::systemIcon(const QString &system)
+{
+    static const QHash<QString, QString> kinds = [] {
+        QHash<QString, QString> h;
+        const auto add = [&h](const char *icon, const char *names) {
+            for (const QString &n : QString::fromLatin1(names).split(u' '))
+                h.insert(n, QString::fromLatin1(icon));
+        };
+        add("cartridge", "nes famicom fds snes snesna sfc satellaview sufami n64 n64dd genesis megadrive megadrivejp "
+                         "mastersystem mark3 sg-1000 sega32x sega32xjp sega32xna atari2600 atari5200 atari7800 atarixe "
+                         "atarijaguar tg16 pcengine supergrafx colecovision intellivision vectrex channelf odyssey2 "
+                         "videopac astrocde arcadia crvision scv vsmile pv1000 supracan multivision");
+        add("disc", "psx ps2 ps3 ps4 gc wii wiiu dreamcast saturn saturnjp segacd megacd megacdjp xbox xbox360 "
+                    "tg-cd pcenginecd pcfx neogeocd neogeocdjp 3do atarijaguarcd amigacd32 cdimono1 cdtv");
+        add("handheld", "gb gbc gba nds n3ds psp psvita gamegear atarilynx ngp ngpc wonderswan wonderswancolor "
+                        "virtualboy pokemini gameandwatch supervision megaduck gamecom gmaster lcdgames switch pico8 "
+                        "tic80 wasm4 arduboy");
+        add("arcade", "arcade mame mame-advmame fbneo fba cps cps1 cps2 cps3 neogeo naomi naomi2 naomigd atomiswave model2 "
+                      "model3 triforce daphne hypseus stv chihiro consolearcade namco2x6");
+        add("computer", "pc dos windows windows3x windows9x steam lutris epic gog amiga amiga600 amiga1200 c64 c16 vic20 plus4 pet amstradcpc "
+                        "zxspectrum zx81 zxnext atarist msx msx1 msx2 msxturbor x1 x68000 pc88 pc98 fmtowns apple2 apple2gs "
+                        "macintosh bbcmicro acornelectron archimedes dragon32 coco oric samcoupe to8 moto ti99 trs-80 "
+                        "adam scummvm mess");
+        add("phone", "android androidapps androidgames emulators j2me symbian ngage palm");
+        add("tools", "tools desktop");
+        return h;
+    }();
+    return kinds.value(system.toLower(), QStringLiteral("gamepad"));
+}
+
+QString Config::layoutDir() const
 {
     const QString l = layout();
-    if (l != u"yuki" && !l.startsWith(u"es-de")) {
-        for (const QString &root : dataRoots(QStringLiteral("layouts")))
-            if (QFileInfo::exists(root + l + u'/' + file))
-                return QUrl::fromLocalFile(root + l + u'/' + file);
-    }
-    if (m_themeDir.isEmpty())
+    if (l == u"yuki" || l.startsWith(u"es-de"))
         return {};
-    const QString f = m_themeDir + u'/' + file;
-    return QFileInfo::exists(f) ? QUrl::fromLocalFile(f) : QUrl();
+    for (const QString &root : dataRoots(QStringLiteral("layouts")))
+        if (QFileInfo::exists(root + l + QStringLiteral("/layout.json")))
+            return root + l;
+    return {};
+}
+
+QUrl Config::themeQml(const QString &file) const
+{
+    for (const QString &d : {layoutDir(), m_themeDir})
+        if (!d.isEmpty() && QFileInfo::exists(d + u'/' + file))
+            return QUrl::fromLocalFile(d + u'/' + file);
+    return {};
 }

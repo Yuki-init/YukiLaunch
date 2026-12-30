@@ -25,7 +25,7 @@ public:
 signals:
     void revisionChanged();
 public:
-    enum Role { NameRole = Qt::UserRole + 1, FullNameRole, PlatformRole, CountRole, LogoRole, KindRole, FavoritesRole };
+    enum Role { NameRole = Qt::UserRole + 1, FullNameRole, PlatformRole, CountRole, LogoRole, KindRole, FavoritesRole, IconRole };
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;

@@ -54,8 +54,12 @@ public:
     Q_INVOKABLE QUrl icon(const QString &name, const QString &color) const;
     // A system's logo: <logos dir or theme>/systems/<name>.svg|png, or an empty URL (cards then show the name).
     Q_INVOKABLE QUrl systemLogo(const QString &system) const;
+    // The kind of machine a system is, as an icon name: cartridge, disc, handheld, arcade, computer, phone, tools
+    // or gamepad (anything else).
+    static QString systemIcon(const QString &system);
     // A QML file the layout or the theme brings (Single.qml, Top.qml, Bottom.qml), or an empty URL.
     QUrl themeQml(const QString &file) const;
+    QString layoutDir() const; // empty for the built-in one and ES-DE themes
 
 signals:
     void themeChanged();

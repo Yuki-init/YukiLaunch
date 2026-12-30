@@ -85,6 +85,13 @@ qt_add_qml_module(yukilaunch
         assets/icons/clock.svg
         assets/icons/gamepad.svg
         assets/icons/yuki.svg
+        assets/icons/cartridge.svg
+        assets/icons/disc.svg
+        assets/icons/handheld.svg
+        assets/icons/arcade.svg
+        assets/icons/computer.svg
+        assets/icons/phone.svg
+        assets/icons/tools.svg
 )
 
 target_include_directories(yukilaunch PRIVATE src)

@@ -71,6 +71,10 @@ QVariant SystemModel::data(const QModelIndex &index, int role) const
     case PlatformRole: return s.def.platform;
     case CountRole: return int(s.games.size());
     case LogoRole: return Config::instance()->systemLogo(s.def.name).toString();
+    case IconRole:
+        return s.kind == System::Favorites ? QStringLiteral("star")
+             : s.kind == System::Recent    ? QStringLiteral("clock")
+                                           : Config::systemIcon(s.def.name);
     case FavoritesRole:
         return int(std::count_if(s.games.begin(), s.games.end(), [lib](int id) { return lib->game(id).favorite; }));
     case KindRole:
@@ -85,7 +89,7 @@ QHash<int, QByteArray> SystemModel::roleNames() const
 {
     return {{NameRole, "name"}, {FullNameRole, "fullName"}, {PlatformRole, "platform"},
             {CountRole, "count"}, {LogoRole, "logo"}, {KindRole, "kind"},
-            {FavoritesRole, "favorites"}};
+            {FavoritesRole, "favorites"}, {IconRole, "icon"}};
 }
 
 // --- GameModel ---

@@ -103,7 +103,8 @@ Differences from ES-DE today:
 
 `general/layout` is how the screens are arranged, apart from the colours (`general/theme`), so every layout works with
 every colour scheme. `yuki` is the built-in one. Others are folders in `layouts/` (`~/.local/share/yukilaunch/layouts`,
-then `/usr/share/yukilaunch/layouts`) with a `layout.json` (`name`) and any of `Single.qml`, `Top.qml` and `Bottom.qml`.
+then `/usr/share/yukilaunch/layouts`) with a `layout.json` (`name`, and `backdrop`: game art behind the
+list unless the user chose) and any of `Single.qml`, `Top.qml` and `Bottom.qml`.
 What a layout does not bring, or what fails to load, is the built-in one's. A layout is QML that runs in YukiLaunch, so
 install only ones you trust.
 

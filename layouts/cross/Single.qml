@@ -205,31 +205,38 @@ Window {
                     color: sec.current ? Theme.surface2 : Theme.surface
                     border.color: sec.current ? Theme.accent : "transparent"
                     border.width: Units.px(0.4)
-                    Icon {
-                        anchors.centerIn: parent
-                        visible: sec.index === 0 || (sec.sys.kind || "system") !== "system"
-                        name: sec.index === 0 ? "menu" : sec.sys.kind === "favorites" ? "star" : "clock"
-                        color: sec.sys.kind === "favorites" ? Theme.favorite : Theme.accent
-                        size: 6.5
-                    }
                     ArtImage {
                         id: logo
                         anchors.fill: parent
                         anchors.margins: Units.px(1.5)
-                        visible: sec.sys.kind === "system" && ready
+                        visible: ready
                         source: sec.near && sec.sys.logo ? sec.sys.logo : ""
                     }
-                    Text { // no logo: the system's short name, as large as fits
-                        anchors.fill: parent
-                        anchors.margins: Units.px(1.2)
-                        visible: sec.sys.kind === "system" && !logo.ready
+                    Icon { // no logo: what kind of machine it is, over its short name
+                        id: kind
+                        readonly property bool named: sec.sys.kind === "system"
+                        visible: !logo.ready
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: named ? Units.px(1.6) : (parent.height - height) / 2
+                        name: sec.index === 0 ? "menu" : sec.sys.icon || "gamepad"
+                        color: sec.sys.kind === "favorites" ? Theme.favorite : Theme.accent
+                        size: 6.4
+                    }
+                    Text {
+                        anchors.top: kind.bottom
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Units.px(0.8)
+                        x: Units.px(0.8)
+                        width: parent.width - 2 * x
+                        visible: kind.visible && kind.named
                         text: (sec.sys.name || "").toUpperCase()
                         color: Theme.text
                         font.family: Theme.font
                         font.bold: true
-                        font.pixelSize: Math.round(Units.u * 4.2)
-                        minimumPixelSize: 8
+                        font.pixelSize: Math.round(Units.u * 2.8)
+                        minimumPixelSize: Math.round(Units.u * 2)
                         fontSizeMode: Text.HorizontalFit
+                        elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
