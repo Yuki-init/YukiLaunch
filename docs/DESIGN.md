@@ -84,6 +84,13 @@ Differences from ES-DE today:
 - No scraper: use ES-DE, or `teknix-scrape`.
 - No video previews.
 
+## Finding a game
+
+Start > Find a game (`src/search.*`, `qml/SearchPage.qml`) looks in every system's names: each word typed has to be in
+the name, without regard to case, accents or punctuation; names that start with it come first. Confirm launches, X
+shows the game in its system's list. A real keyboard types straight into it. Start > Surprise me selects a random game,
+of the open list or, from the systems page, of all of them.
+
 ## Themes
 
 `themes/` has the popular colour schemes (Catppuccin, Solarized, Gruvbox, Nord, Dracula and more), installed to

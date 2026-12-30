@@ -128,6 +128,8 @@ public:
 
     // start state for --view/--system/--game (screenshots, tests)
     void start(const QString &view, const QString &system, int game);
+    void showGame(int id); // selects it in its own system's list
+    void surprise();       // selects a random game: of the open list, or of all of them
 
 signals:
     void viewChanged();

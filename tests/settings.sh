@@ -50,6 +50,12 @@ run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
+( XDG_CONFIG_HOME="$tmp/search" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" --dry-run \
+    --rom-dir "$here/fixtures/ROMs" --view search --actions right,accept,down,down,left,right,right,right,right,right,accept,pageDown,down,accept > "$tmp/search.log" 2>&1
+  echo "exit $?" >> "$tmp/search.log" ) &
+( XDG_CONFIG_HOME="$tmp/surprise" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --view games --system gba --actions menu,down,down,accept > "$tmp/surprise.log" 2>&1
+  echo "exit $?" >> "$tmp/surprise.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -84,6 +90,8 @@ ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: resta
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
+ok "search: finds, launches, shows the game"   "log search \"search='br' matches=2 on results 1\" && log search 'launch: .*Brass Comet 2' && log search 'after accept: view=games system=snes game=Brass Comet 2'"
+ok "surprise: another game of the open list"   "log surprise 'after accept: view=games system=gba' && ! log surprise 'after accept:.*game=Coral Circuit'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

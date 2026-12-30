@@ -1,6 +1,6 @@
 import QtQuick
 
-// The menu, and the settings over it. A theme that replaces a whole screen gets both with this one component.
+// The menu, and the settings and the search over it. A theme that replaces a whole screen gets them all with this one component.
 Item {
     anchors.fill: parent
     Rectangle {
@@ -56,5 +56,10 @@ Item {
         anchors.fill: parent
         active: Settings.open
         sourceComponent: SettingsPage {}
+    }
+    Loader {
+        anchors.fill: parent
+        active: Search.open
+        sourceComponent: SearchPage {}
     }
 }
