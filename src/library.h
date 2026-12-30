@@ -21,8 +21,11 @@ struct Game
     qint64 released = 0; // ms since epoch
     double rating = -1;
     bool favorite = false, esdeFavorite = false;
+    bool hidden = false, esdeHidden = false;
+    QString emulator; // the command label picked in YukiLaunch, over altEmulator
     int playCount = 0, esdePlayCount = 0;
     qint64 lastPlayed = 0, esdeLastPlayed = 0;
+    qint64 seconds = 0; // played, from YukiLaunch
     QHash<QString, QString> media; // type (covers, screenshots, ...) -> absolute file
 };
 
@@ -70,10 +73,19 @@ public:
     // Whether a system's launch command has its emulator (and core) installed.
     bool commandAvailable(const System &s, const esde::Command &c) const;
     const Game &game(int id) const { return m_games.at(id); }
-    int gameCount() const { return int(m_games.size()); }
+    int gameCount() const { return int(m_games.size()); } // hidden ones too: ids are below this
+    int visibleCount() const { return m_visible; }
+    int idOfPath(const QString &path) const; // -1: not in the library
 
     void setFavorite(int id, bool on);
+    void setHidden(int id, bool on);
+    void setEmulator(int id, const QString &label); // empty: as ES-DE and the system have it
+    bool showsHidden() const { return m_paths.showHidden; }
+    // The label of the command a game starts with; own: its own choice counts too, not only its system's.
+    QString emulatorOf(const Game &g, bool own = true) const;
     void markPlayed(int id);
+    void addPlayTime(const QString &path, qint64 seconds);
+    static QString duration(qint64 seconds); // "3 h 20 min", empty under a minute
     bool launchSpec(int id, esde::LaunchSpec *out, QString *error) const;
 
 signals:
@@ -99,6 +111,11 @@ private:
     bool m_reloadQueued = false;
     QFutureWatcher<ScanResult> *m_watcher = nullptr;
 
-    QHash<QString, bool> m_favState;                 // path -> favourite, where the user changed it here
-    QHash<QString, QPair<int, qint64>> m_playState;  // path -> (count, last played)
+    int m_visible = 0;
+
+    // by path, where the user changed them here
+    QHash<QString, bool> m_favState, m_hideState;
+    QHash<QString, QString> m_emuState;
+    struct Played { int count = 0; qint64 last = 0, seconds = 0; };
+    QHash<QString, Played> m_playState;              // by path
 };

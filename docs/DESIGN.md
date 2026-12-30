@@ -194,6 +194,7 @@ swap_ab=false      ; confirm with B instead of A
 [library]
 rom_dir=           ; empty, for these four: ES-DE's setting
 media_dir=
+sort=name          ; name | played | time | rating | newest | oldest
 favorites_first=   ; true | false
 show_hidden=       ; true | false
 show_favorites=true

@@ -259,6 +259,7 @@ QVariantMap Nav::game() const
         {QStringLiteral("rating"), g.rating},
         {QStringLiteral("favorite"), g.favorite},
         {QStringLiteral("playCount"), g.playCount},
+        {QStringLiteral("playTime"), Library::duration(g.seconds)},
         {QStringLiteral("lastPlayed"), last},
         {QStringLiteral("lastPlayedMs"), g.lastPlayed},
         {QStringLiteral("releasedMs"), g.released},
@@ -569,6 +570,8 @@ void Nav::openMenu()
     if (m_view == u"games" && !m_onSettings && m_onMedia < 0 && id >= 0)
         add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
                                                                : QStringLiteral("Add to favorites"));
+    if (m_view == u"games" && !m_onSettings && m_onMedia < 0 && id >= 0)
+        add("options", QStringLiteral("Game options"));
     if (Player::instance()->music()) {
         add("pause", Player::instance()->paused() ? QStringLiteral("Play music") : QStringLiteral("Pause music"));
         add("next", QStringLiteral("Next track"));
@@ -606,6 +609,9 @@ void Nav::activateMenu(int index)
     closeMenu();
     if (id == u"favorite") {
         action(QStringLiteral("favorite"));
+    } else if (id == u"options") {
+        if (const int g = currentGameId(); g >= 0)
+            Settings::instance()->openGame(Library::instance()->game(g).path);
     } else if (id == u"settings") {
         Settings::instance()->open();
     } else if (id.startsWith(u"media:")) {

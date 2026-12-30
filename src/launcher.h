@@ -3,6 +3,7 @@
 // memory released (WindowManager), and input is ignored. Output goes to ~/.local/share/yukilaunch/launch.log.
 #include "esde.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QProcess>
@@ -42,5 +43,7 @@ private:
 
     QString m_state, m_gameName;
     QPointer<QProcess> m_proc;
+    QString m_gamePath;
+    QElapsedTimer m_ran; // since the game started; stands still while the device sleeps
     bool m_dryRun = false;
 };

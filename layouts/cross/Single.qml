@@ -152,7 +152,7 @@ Window {
             transform: Translate { y: g.above ? -win.barH : 0; Behavior on y { NumberAnimation { duration: 130 } } }
             current: index === Nav.gameIndex
             title: name
-            note: current ? [Nav.game.year, Nav.game.developer, Nav.system.kind !== "system" ? systemName : ""].filter(s => s).join("  ·  ") : ""
+            note: current ? [Nav.game.year, Nav.game.developer, Nav.game.playTime ? "Played " + Nav.game.playTime : "", Nav.system.kind !== "system" ? systemName : ""].filter(s => s).join("  ·  ") : ""
             picture: model.cover || ""
             onTapped: current ? Nav.launchGame(index) : Nav.selectGame(index)
         }

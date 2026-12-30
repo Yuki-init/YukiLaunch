@@ -246,6 +246,51 @@ QList<SettingRow> Settings::folderPage(const Frame &f) const
     return rows;
 }
 
+QList<SettingRow> Settings::gamePage() const
+{
+    const Library *lib = Library::instance();
+    const int id = lib->idOfPath(m_gamePath);
+    if (id < 0)
+        return {info(S("This game is gone"), {}, m_gamePath)};
+    const Game &g = lib->game(id);
+    const System *s = lib->realSystem(g.system);
+    QList<SettingRow> rows;
+    const auto onOff = [&](const QString &key, const QString &label, bool on, bool changed, const QString &desc) {
+        SettingRow r = simple(SettingRow::Toggle, key, label, desc);
+        r.on = on;
+        r.value = on ? S("On") : S("Off");
+        r.changed = changed;
+        rows << r;
+    };
+    if (s && s->def.commands.size() > 1) {
+        SettingRow r = simple(SettingRow::Choice, S("game/emulator"), S("Emulator"),
+                              S("For this game only. The whole system's is under Settings, Emulators."));
+        r.choices << qMakePair(QString(), S("Same as the system: ") + lib->emulatorOf(g, false));
+        for (const esde::Command &c : s->def.commands)
+            r.choices << qMakePair(c.label, c.label);
+        r.value = lib->emulatorOf(g);
+        r.changed = !g.emulator.isEmpty();
+        r.listOnly = true;
+        rows << r;
+    }
+    onOff(S("game/favorite"), S("Favorite"), g.favorite, false, S("Lists it under Favorites too."));
+    onOff(S("game/hidden"), S("Hide this game"), g.hidden, g.hidden != g.esdeHidden,
+          S("Leaves it out of every list. To find it again, turn on Show hidden games under Games and folders."));
+    rows << info(S("Played"), g.playCount == 0 ? S("Never") : S("%1 times").arg(g.playCount) + (g.seconds >= 60 ? S(", ") + Library::duration(g.seconds) : QString()));
+    if (s)
+        rows << info(S("System"), s->def.fullName);
+    rows << info(S("File"), QFileInfo(g.path).fileName(), shortPath(g.path));
+    return rows;
+}
+
+QString Settings::stored(const QString &key, const QString &fallback) const
+{
+    if (!key.startsWith(u"game/"))
+        return Config::instance()->value(key, fallback);
+    const int id = Library::instance()->idOfPath(m_gamePath);
+    return id >= 0 && key == u"game/emulator" ? Library::instance()->game(id).emulator : QString();
+}
+
 QList<SettingRow> Settings::page(const Frame &f) const
 {
     const Config *cfg = Config::instance();
@@ -257,8 +302,10 @@ QList<SettingRow> Settings::page(const Frame &f) const
             rows << simple(SettingRow::Page, p.id, p.label, p.desc);
 
     } else if (f.page == u"choose") {
-        const QString v = cfg->value(f.row.id, f.row.fallback);
-        const System *sys = f.row.id.startsWith(u"emulators/") ? lib->realSystem(f.row.id.section(u'/', 1)) : nullptr;
+        const QString v = stored(f.row.id, f.row.fallback);
+        const int gid = f.row.id == u"game/emulator" ? lib->idOfPath(m_gamePath) : -1;
+        const System *sys = f.row.id.startsWith(u"emulators/") ? lib->realSystem(f.row.id.section(u'/', 1))
+                          : gid >= 0 ? lib->realSystem(lib->game(gid).system) : nullptr;
         for (const auto &c : f.row.choices) {
             SettingRow r = simple(SettingRow::Option, c.first, c.second, f.row.desc);
             r.on = c.first == v;
@@ -271,6 +318,9 @@ QList<SettingRow> Settings::page(const Frame &f) const
 
     } else if (f.page == u"folder") {
         rows = folderPage(f);
+
+    } else if (f.page == u"game") {
+        rows = gamePage();
 
     } else if (f.page == u"confirm-reset") {
         rows << simple(SettingRow::Option, S("cancel"), S("Keep my settings"), S("Goes back without changing anything."));
@@ -350,8 +400,12 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Covers and screenshots, as ES-DE's scraper saves them. Now: ") + shortPath(lib->mediaDirectory()));
         rows << folder(S("esde/home"), S("ES-DE data folder"), S("Automatic"),
                        S("Has ES-DE's settings and game lists. YukiLaunch only reads it. Now: ") + shortPath(lib->esdeHome()));
+        rows << choice(S("library/sort"), S("Sort games by"),
+                       {{S("name"), S("Name")}, {S("played"), S("Last played")}, {S("time"), S("Play time")},
+                        {S("rating"), S("Rating")}, {S("newest"), S("Newest first")}, {S("oldest"), S("Oldest first")}},
+                       S("name"), S("Newest and oldest go by the year a game came out."));
         rows << choice(S("library/favorites_first"), S("Favorites first"), sameAsEsde(), {}, S("Lists favorites above a system's other games."));
-        rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games marked hidden in ES-DE."));
+        rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games hidden here (Start, Game options) or in ES-DE."));
         rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));
         rows << toggle(S("library/show_recent"), S("Recently played list"), true, S("Shows the games you played last, next to the systems."));
         SettingRow count = choice(S("library/recent_count"), S("Recently played: how many"),
@@ -388,7 +442,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
             for (const esde::Command &cmd : s.def.commands)
                 c << qMakePair(cmd.label, cmd.label);
             SettingRow r = choice(S("emulators/") + s.def.name, s.def.fullName, c, {},
-                                  S("Automatic follows ES-DE. A game with its own emulator set in ES-DE keeps it."));
+                                  S("Automatic follows ES-DE. A game with its own emulator keeps it."));
             if (!r.changed || cfg->value(r.id).isEmpty())
                 r.value = automatic;
             r.listOnly = true;
@@ -399,7 +453,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
 
     } else if (f.page == u"about") {
         rows << info(S("YukiLaunch"), S(YUKI_VERSION), S("A game launcher for TekNix handhelds."));
-        rows << info(S("Library"), S("%1 games, %2 systems").arg(lib->gameCount()).arg(lib->realSystems().size()), shortPath(lib->romDirectory()));
+        rows << info(S("Library"), S("%1 games, %2 systems").arg(lib->visibleCount()).arg(lib->realSystems().size()), shortPath(lib->romDirectory()));
         rows << info(S("Controller"), Input::instance()->gamepad() ? S("Connected") : S("None"));
         rows << info(S("Settings file"), {}, shortPath(Config::userFile()));
         rows << simple(SettingRow::Page, S("confirm-reset"), S("Reset all settings"), S("Back to this device's defaults. Asks first."));
@@ -425,6 +479,10 @@ QString Settings::title() const
         return shortPath(f.dir);
     if (f.page == u"confirm-reset")
         return S("Reset all settings?");
+    if (f.page == u"game") {
+        const int id = Library::instance()->idOfPath(m_gamePath);
+        return id < 0 ? S("Game options") : Library::instance()->game(id).name;
+    }
     for (const TopPage &p : topPages())
         if (p.id == f.page)
             return p.label;
@@ -511,6 +569,17 @@ void Settings::open(const QString &page, bool direct)
         emit openChanged();
 }
 
+void Settings::openGame(const QString &path)
+{
+    const bool was = isOpen();
+    m_gamePath = path;
+    m_stack = {Frame{S("game"), {}, {}, 0}};
+    m_index = 0;
+    refresh();
+    if (!was)
+        emit openChanged();
+}
+
 void Settings::close()
 {
     if (!isOpen())
@@ -532,7 +601,31 @@ void Settings::back()
 
 void Settings::set(const QString &key, const QString &value)
 {
+    if (key.startsWith(u"game/")) {
+        Library *lib = Library::instance();
+        const int id = lib->idOfPath(m_gamePath);
+        if (key == u"game/emulator")
+            lib->setEmulator(id, value);
+        else if (key == u"game/favorite")
+            lib->setFavorite(id, value == u"true");
+        else if (key == u"game/hidden")
+            lib->setHidden(id, value == u"true");
+        return refresh();
+    }
     if (!Config::instance()->setUserValue(key, value))
+        Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
+    refresh();
+}
+
+void Settings::reset(const QString &key)
+{
+    if (key == u"game/emulator")
+        return set(key, {});
+    if (key == u"game/hidden") {
+        const int id = Library::instance()->idOfPath(m_gamePath);
+        return set(key, id >= 0 && Library::instance()->game(id).esdeHidden ? S("true") : S("false"));
+    }
+    if (!Config::instance()->resetUserValue(key))
         Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
     refresh();
 }
@@ -612,7 +705,7 @@ void Settings::activate(int index)
         step(1);
         break;
     case SettingRow::Choice: {
-        const QString v = Config::instance()->value(r.id, r.fallback);
+        const QString v = stored(r.id, r.fallback);
         int at = 0;
         for (int i = 0; i < r.choices.size(); ++i)
             if (r.choices[i].first == v)
@@ -663,11 +756,8 @@ void Settings::action(const QString &a)
     else if (a == u"menu")
         close();
     else if (a == u"favorite") {
-        if (const SettingRow *r = current(); r && r->changed) {
-            if (!Config::instance()->resetUserValue(QString(r->id)))
-                Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
-            refresh();
-        }
+        if (const SettingRow *r = current(); r && r->changed)
+            reset(QString(r->id));
     } else if ((a == u"prevSystem" || a == u"nextSystem") && m_stack.size() <= 2) { // the next page, without going back
         for (int i = 0; i < topPages().size(); ++i) {
             if (topPages()[i].id == m_stack.last().page) {
