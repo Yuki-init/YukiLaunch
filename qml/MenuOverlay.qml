@@ -3,6 +3,8 @@ import QtQuick
 // The menu, the settings, the search and the media pages. A theme that replaces a whole screen gets them all with
 // this one component.
 Item {
+    id: menus
+    property Component settingsPage: SettingsPage {} // a layout can bring its own
     anchors.fill: parent
     Rectangle {
         id: overlay
@@ -99,7 +101,7 @@ Item {
         z: 2
         anchors.fill: parent
         active: Settings.open
-        sourceComponent: SettingsPage {}
+        sourceComponent: menus.settingsPage
     }
     Loader {
         anchors.fill: parent

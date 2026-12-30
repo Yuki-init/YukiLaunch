@@ -1,6 +1,6 @@
 import QtQuick
 
-// Dual screen, top (DS/3DS style): what is selected on the bottom screen, large. Display only.
+// Dual screen, top: what is selected on the bottom screen, large. Display only.
 Window {
     id: win
     color: Theme.bg

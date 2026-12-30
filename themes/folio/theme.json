@@ -1,0 +1,17 @@
+{
+    "name": "Folio",
+    "colors": {
+        "bg": "#eceffa",
+        "bg2": "#dbe6f8",
+        "surface": "#fbfaf4",
+        "surface2": "#d5e4f2",
+        "selection": "#bccdee",
+        "accent": "#6a55b5",
+        "text": "#363b50",
+        "dim": "#5b637c",
+        "favorite": "#946200",
+        "danger": "#b32c48",
+        "shade": "#99303850"
+    },
+    "radius": 2.4
+}

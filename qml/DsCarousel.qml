@@ -1,6 +1,6 @@
 import QtQuick
 
-// The DS/3DS bottom screen's carousel: one row of tiles, the selected one centred and full size, its neighbours
+// The bottom screen's carousel in the two-screen style: one row of tiles, the selected one centred and full size, its neighbours
 // smaller and dimmer. Systems are square tiles, games box-art tiles. Pad: left/right step (up/down jump a letter
 // in games, see Nav). Touch: swipe to scroll (the centred tile is selected), tap a tile to select it, tap the
 // selected one to open or launch it, drag along the scrubber below to jump through a long list.

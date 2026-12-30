@@ -1,7 +1,7 @@
 # YukiLaunch
 
 A game launcher for TekNix handhelds. One layout serves every screen, from a 3.5" 640x480 panel to a 1440p monitor,
-using the same assets. Two-screen devices like the RG DS get a DS/3DS layout. YukiLaunch reads ES-DE's
+using the same assets. Two-screen devices like the RG DS get a two-screen layout. YukiLaunch reads ES-DE's
 systems, launch commands, gamelists and downloaded media, so it can replace ES-DE without a rescrape.
 
 C++ and Qt 6 Quick. It needs GL ES 2 only, so it runs on Mali-G31 (Panfrost). Gamepads are read through SDL3.
@@ -11,7 +11,7 @@ C++ and Qt 6 Quick. It needs GL ES 2 only, so it runs on Mali-G31 (Panfrost). Ga
 | RG35XX H / SP | 640x480 | single, list + details side by side |
 | RGB30 | 720x720 | single, details above the list (square) |
 | RP4 Pro | 1920x1080 (panel rotated) | single, side by side |
-| RG DS | 2 x 640x480 | dual (DS/3DS style): art and details on top, touch carousel below |
+| RG DS | 2 x 640x480 | dual (two-screen style): art and details on top, touch carousel below |
 | any, docked | 1080p / 1440p over HDMI or DP | single, on the external screen |
 
 ## Build and run

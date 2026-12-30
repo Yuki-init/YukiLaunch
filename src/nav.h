@@ -88,6 +88,11 @@ class Nav : public QObject
     Q_PROPERTY(bool onMedia READ onMedia NOTIFY sectionChanged)
     Q_PROPERTY(int settingsRow READ settingsRow NOTIFY sectionChanged)
     Q_PROPERTY(QVariantList settingsPages READ settingsPages CONSTANT)
+    // Tiles that fill columns from top to bottom and run off to the right, this many rows of them. 0: not used.
+    Q_PROPERTY(int tileRows MEMBER m_tileRows NOTIFY layoutChanged)
+    // A row of shortcuts above the tiles, reached with up: the layout's list of ids for run()
+    Q_PROPERTY(QStringList toolbar MEMBER m_toolbar NOTIFY layoutChanged)
+    Q_PROPERTY(int toolbarIndex READ toolbarIndex NOTIFY toolbarIndexChanged) // -1: the tiles have the focus
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)
     Q_PROPERTY(QVariantList menuItems READ menuItems NOTIFY menuChanged)
     Q_PROPERTY(int menuIndex READ menuIndex NOTIFY menuChanged)
@@ -116,6 +121,8 @@ public:
     QVariantList settingsPages() const;
     Q_INVOKABLE void selectSection(int section);
     Q_INVOKABLE void activateSettingsRow(int row);
+    int toolbarIndex() const { return m_toolbarIndex; }
+    void resetLayout(); // what a layout may have set, before the next one is loaded
     bool menuOpen() const { return m_menuOpen; }
     QVariantList menuItems() const { return m_menuItems; }
     int menuIndex() const { return m_menuIndex; }
@@ -130,6 +137,8 @@ public:
     Q_INVOKABLE void selectGame(int index);
     Q_INVOKABLE void launchGame(int index);
     Q_INVOKABLE void activateMenu(int index);
+    // A menu entry's id, or: quick (short settings), list:favorites, list:recent, list:tools, bigger, smaller
+    Q_INVOKABLE void run(const QString &id);
     Q_INVOKABLE void showToast(const QString &text);
 
     // start state for --view/--system/--game (screenshots, tests)
@@ -146,6 +155,7 @@ signals:
     void sectionChanged();
     void sectionsChanged();
     void menuChanged();
+    void toolbarIndexChanged();
     void toastChanged();
     void dualChanged();
     void swapScreensRequested();
@@ -161,6 +171,9 @@ private:
     void jumpLetter(int dir);
     void crossAction(const QString &name);
     void toggleFavorite();
+    bool tileAction(const QString &name);
+    void setToolbarIndex(int i);
+    void openList(const QString &which);
     void openMenu();
     void closeMenu();
     void addMainEntries(const std::function<void(const char *, const QString &)> &add);
@@ -173,6 +186,8 @@ private:
     QString m_systemName; // the selected one, to find it again when the list changes
     int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
     bool m_gameHorizontal = false;
+    int m_tileRows = 0, m_toolbarIndex = -1;
+    QStringList m_toolbar;
     bool m_cross = false, m_onSettings = false;
     int m_onMedia = -1; // the kind (Media.kinds) that is the section
     int m_settingsRow = 0;

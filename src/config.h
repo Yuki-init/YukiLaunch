@@ -19,6 +19,10 @@ class Config : public QObject
     QML_SINGLETON
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QString themeName READ themeName NOTIFY themeChanged)
+    // For layouts that use them: the user's picture for each of two screens, and how many rows of tiles
+    Q_PROPERTY(QUrl wallpaperTop READ wallpaperTop NOTIFY valueChanged)
+    Q_PROPERTY(QUrl wallpaperBottom READ wallpaperBottom NOTIFY valueChanged)
+    Q_PROPERTY(int tileRows READ tileRows NOTIFY valueChanged)
 
 public:
     static Config *instance();
@@ -44,6 +48,9 @@ public:
     QString layout() const { return value(QStringLiteral("general/layout"), QStringLiteral("yuki")); }
 
     qreal scale() const;
+    QUrl wallpaperTop() const { return picture(QStringLiteral("general/wallpaper_top")); }
+    QUrl wallpaperBottom() const { return picture(QStringLiteral("general/wallpaper_bottom")); }
+    int tileRows() const { return qBound(1, value(QStringLiteral("general/tile_rows"), QStringLiteral("2")).toInt(), 3); }
     QVariantMap theme() const { return m_theme; }
     QString themeName() const { return m_themeName; }
 
@@ -70,6 +77,7 @@ private:
     void loadIni(const QString &file, QHash<QString, QString> *into);
     void applied(const QString &key);
     void loadTheme();
+    QUrl picture(const QString &key) const; // empty if it is not set or gone
 
     QHash<QString, QString> m_values; // what applies now
     QHash<QString, QString> m_base;   // the board's defaults

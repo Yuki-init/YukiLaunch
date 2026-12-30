@@ -121,7 +121,7 @@ void WindowManager::build()
     qInfo("yukilaunch: screens: %s-> %s layout", qPrintable(names), dual ? "dual" : "single");
 
     Nav::instance()->setDual(dual);
-    Nav::instance()->setCross(false); // a layout that is a cross says so itself
+    Nav::instance()->resetLayout(); // a layout that is a cross, or has tiles in columns, says so itself
     if (dual) {
         QList<QScreen *> pool = internal.size() >= 2 ? internal : screens;
         QScreen *top = byName(cfg->value(QStringLiteral("screens/top")));

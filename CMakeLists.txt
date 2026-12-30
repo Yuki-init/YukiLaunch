@@ -109,6 +109,9 @@ qt_add_qml_module(yukilaunch
         assets/icons/computer.svg
         assets/icons/phone.svg
         assets/icons/tools.svg
+        assets/icons/search.svg
+        assets/icons/tile-one.svg
+        assets/icons/tile-four.svg
 )
 
 target_include_directories(yukilaunch PRIVATE src)

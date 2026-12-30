@@ -1,6 +1,6 @@
 import QtQuick
 
-// Dual screen, bottom (DS/3DS style): the touch screen. Systems and games as a carousel (DsCarousel) under a
+// Dual screen, bottom: the touch screen. Systems and games as a carousel (DsCarousel) under a
 // header, hints that are buttons. The top screen shows the selection large. Always YukiLaunch's own look: ES-DE
 // themes are laid out for one screen, so on two screens they are not used.
 Window {

@@ -5,6 +5,7 @@
 // SettingsPage.qml draws it. A new setting is one more row in page().
 #include <QAbstractListModel>
 #include <QObject>
+#include <QUrl>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -28,6 +29,7 @@ struct SettingRow
     QList<QPair<QString, QString>> choices; // value, text
     QString fallback;                       // what an unset key means
     bool ordered = false;                   // a scale: left/right stop at the ends
+    bool files = false;                     // Folder: a picture is picked, not a folder
     bool listOnly = false;                  // left/right open the list instead of changing the value
     bool on = false;                        // Toggle: its state; Option: the current one
     bool changed = false;                   // set by the user, so it can be reset
@@ -41,7 +43,7 @@ class SettingsModel : public QAbstractListModel
     QML_UNCREATABLE("from Settings.rows")
 public:
     using QAbstractListModel::QAbstractListModel;
-    enum Role { LabelRole = Qt::UserRole + 1, ValueRole, KindRole, OnRole, ChangedRole };
+    enum Role { LabelRole = Qt::UserRole + 1, ValueRole, KindRole, OnRole, ChangedRole, ChoicesRole, ChoiceRole };
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -64,6 +66,7 @@ class Settings : public QObject
     Q_PROPERTY(QString label READ label NOTIFY changed)             // the selected row's
     Q_PROPERTY(QString description READ description NOTIFY changed)
     Q_PROPERTY(QString acceptHint READ acceptHint NOTIFY changed)   // empty: confirm does nothing here
+    Q_PROPERTY(QUrl preview READ preview NOTIFY changed)            // the selected row's picture, if it is one
     Q_PROPERTY(bool resettable READ resettable NOTIFY changed)
 
 public:
@@ -78,14 +81,17 @@ public:
     QString description() const;
     QString acceptHint() const;
     bool resettable() const;
+    QUrl preview() const;
 
     // A top page's name, or empty for the first menu. direct: back closes the page instead of showing the first menu.
     void open(const QString &page = {}, bool direct = false);
     // The options of one game (by path): settings kept with the game, not in config.ini.
     void openGame(const QString &path);
+    void openQuick(); // the few settings of a layout's own settings button
     static QVariantList pageList(); // the first menu's pages: id, label, desc
     void action(const QString &name);
     Q_INVOKABLE void activate(int index); // a tap
+    Q_INVOKABLE void choose(int index, int choice); // a tap on one of a row's choices
     Q_INVOKABLE void close();
     Q_PROPERTY(int pageSize MEMBER m_pageSize NOTIFY pageSizeChanged)
 

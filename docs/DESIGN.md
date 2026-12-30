@@ -46,7 +46,7 @@ When screens are plugged in or removed, the windows are rebuilt about 0.8 s late
 All windows bind to the same `Nav`, so the top screen follows whatever the bottom one selects, by touch or by pad.
 Pad and keyboard input works the same in every layout.
 
-The DS/3DS layout: the top screen shows the selection large (the system card, or the game's art and details).
+The two-screen layout: the top screen shows the selection large (the system card, or the game's art and details).
 The bottom screen is a touch carousel (`DsCarousel.qml`): one row of system tiles or box-art tiles, the selected
 one centred at full size and its neighbours smaller and dimmer. Left and right step through it; in games, up and
 down jump by letter (`Nav.gameHorizontal`). Swipe to scroll and the centred tile is selected. Tap a tile to select
@@ -152,6 +152,13 @@ install only ones you trust.
 `layouts/spotlight` is a row of games over the selected one's picture and text, `layouts/channels` pages of system tiles
 (its games page is the built-in one), and `layouts/minimal` two plain lists: the lightest.
 `layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): icon grids to touch, and a banner above them.
+
+`layouts/folio` is for two screens too: a folder for each system and framed tiles for games, in one to three rows that
+run sideways (`Nav.tileRows`: tiles fill columns, so up and down stay in one). Up from the top row reaches a row of
+shortcuts (`Nav.toolbar`, a list of ids for `Nav.run()`): short settings, find a game, favorites, recently played, the
+media that is there, tools, and the size of the tiles. Its settings are a sheet of its own (`MenuOverlay.settingsPage`),
+which draws the same `Settings.rows`. Each screen can have the user's own picture (`general/wallpaper_top`,
+`general/wallpaper_bottom`), picked in the short settings and previewed above. The colours made for it are `themes/folio`.
 
 In the settings a layout is called a theme, and both are under Settings > Appearance. ES-DE's own themes are not
 supported; an old setting that names one gives the built-in look.

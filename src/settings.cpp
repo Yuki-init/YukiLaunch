@@ -1,5 +1,6 @@
 #include "settings.h"
 #include "config.h"
+#include "device.h"
 #include "input.h"
 #include "library.h"
 #include "media.h"
@@ -64,13 +65,25 @@ QVariant SettingsModel::data(const QModelIndex &index, int role) const
     case KindRole: return kinds.value(r.kind);
     case OnRole: return r.on;
     case ChangedRole: return r.changed;
+    case ChoicesRole: {
+        QStringList texts;
+        for (const auto &c : r.choices)
+            texts << c.second;
+        return texts;
+    }
+    case ChoiceRole:
+        for (int i = 0; i < r.choices.size(); ++i)
+            if (r.choices[i].second == r.value)
+                return i;
+        return -1;
     }
     return {};
 }
 
 QHash<int, QByteArray> SettingsModel::roleNames() const
 {
-    return {{LabelRole, "label"}, {ValueRole, "value"}, {KindRole, "kind"}, {OnRole, "on"}, {ChangedRole, "changed"}};
+    return {{LabelRole, "label"}, {ValueRole, "value"}, {KindRole, "kind"}, {OnRole, "on"}, {ChangedRole, "changed"},
+            {ChoicesRole, "choices"}, {ChoiceRole, "choice"}};
 }
 
 // The same rows with other values are updated in place, so the list keeps its position.
@@ -177,6 +190,21 @@ static SettingRow folder(const QString &key, const QString &label, const QString
     return r;
 }
 
+static const QStringList &pictureTypes()
+{
+    static const QStringList types = {S("*.png"), S("*.jpg"), S("*.jpeg"), S("*.webp"), S("*.svg")};
+    return types;
+}
+
+static SettingRow pictureFile(const QString &key, const QString &label, const QString &desc)
+{
+    SettingRow r = folder(key, label, S("From the colors"), desc);
+    r.files = true;
+    if (const QString v = Config::instance()->value(key); !v.isEmpty())
+        r.value = QFileInfo(v).fileName();
+    return r;
+}
+
 static Choices sameAsEsde()
 {
     return {{S(""), S("Same as ES-DE")}, {S("true"), S("On")}, {S("false"), S("Off")}};
@@ -206,12 +234,16 @@ QList<SettingRow> Settings::folderPage(const Frame &f) const
     QList<SettingRow> rows;
     const QDir dir(f.dir);
     SettingRow use = simple(SettingRow::Option, S("use"), S("Use this folder"), f.dir);
-    rows << use;
+    if (!f.row.files)
+        rows << use;
     rows << simple(SettingRow::Option, S("default"), S("Use the default"), f.row.fallback);
     if (!dir.isRoot())
         rows << simple(SettingRow::Page, S(".."), S("Up one folder"), QFileInfo(f.dir).absolutePath());
     for (const QString &d : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase))
         rows << simple(SettingRow::Page, d, d, dir.absoluteFilePath(d));
+    if (f.row.files)
+        for (const QString &p : dir.entryList(pictureTypes(), QDir::Files, QDir::Name | QDir::IgnoreCase))
+            rows << simple(SettingRow::Option, S("file:") + p, p, dir.absoluteFilePath(p));
     return rows;
 }
 
@@ -266,6 +298,8 @@ QList<SettingRow> Settings::gamePage() const
 
 QString Settings::stored(const QString &key, const QString &fallback) const
 {
+    if (key == u"device/brightness")
+        return QString::number(Device::brightness());
     if (!key.startsWith(u"game/"))
         return Config::instance()->value(key, fallback);
     const int id = Library::instance()->idOfPath(m_gamePath);
@@ -280,7 +314,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
     const Library *lib = Library::instance();
     QList<SettingRow> rows;
 
-    if (f.page.isEmpty()) {
+    if (f.page.isEmpty() || f.page == u"all") {
         for (const TopPage &p : topPages())
             rows << simple(SettingRow::Page, p.id, p.label, p.desc);
 
@@ -309,6 +343,28 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << simple(SettingRow::Option, S("cancel"), S("Keep my settings"), S("Goes back without changing anything."));
         rows << simple(SettingRow::Option, S("reset"), S("Reset everything"),
                        S("Every setting goes back to this device's default. Favorites and play history stay."));
+
+    } else if (f.page == u"quick") {
+        rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
+                       S("How the screens are arranged."));
+        rows << choice(S("general/theme"), S("Colors"), colorChoices(), S("default"), S("Works with every theme."));
+        rows.last().listOnly = rows.first().listOnly = true; // a look at the list, not a rebuild for each step
+        rows << pictureFile(S("general/wallpaper_top"), S("Top wallpaper"), S("Your own picture for the top screen."));
+        rows << pictureFile(S("general/wallpaper_bottom"), S("Bottom wallpaper"), S("Your own picture for the touch screen."));
+        if (const int now = Device::brightness(); now > 0) {
+            SettingRow r = simple(SettingRow::Choice, S("device/brightness"), S("Screen brightness"), S("Of the built-in screens."));
+            for (int i = 1; i <= 5; ++i)
+                r.choices << qMakePair(QString::number(i), QString::number(i));
+            r.value = QString::number(now);
+            r.ordered = true;
+            rows << r;
+        }
+        SettingRow tiles = choice(S("general/tile_rows"), S("Rows of tiles"), {{S("1"), S("1")}, {S("2"), S("2")}, {S("3"), S("3")}}, S("2"),
+                                  S("More rows show more at once, smaller."));
+        tiles.ordered = true;
+        rows << tiles;
+        rows << toggle(S("general/clock24"), S("24-hour clock"), true, S("Off shows am and pm."));
+        rows << simple(SettingRow::Page, S("all"), S("All settings"), S("Screens, controls, games, emulators and more."));
 
     } else if (f.page == u"appearance") {
         rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
@@ -466,6 +522,8 @@ QString Settings::title() const
         return f.row.label;
     if (f.page == u"folder")
         return shortPath(f.dir);
+    if (f.page == u"quick")
+        return S("Quick settings");
     if (f.page == u"confirm-reset")
         return S("Reset all settings?");
     if (f.page == u"two-screens")
@@ -571,6 +629,40 @@ void Settings::openGame(const QString &path)
         emit openChanged();
 }
 
+void Settings::openQuick()
+{
+    const bool was = isOpen();
+    m_stack = {Frame{S("quick"), {}, {}, 0}};
+    m_index = 0;
+    refresh();
+    if (!was)
+        emit openChanged();
+}
+
+QUrl Settings::preview() const
+{
+    const SettingRow *r = current();
+    if (!r || m_stack.isEmpty())
+        return {};
+    if (r->kind == SettingRow::Option && r->id.startsWith(u"file:"))
+        return QUrl::fromLocalFile(r->desc);
+    if (r->files && QFileInfo(esde::expandHome(Config::instance()->value(r->id))).isFile())
+        return QUrl::fromLocalFile(esde::expandHome(Config::instance()->value(r->id)));
+    return {};
+}
+
+void Settings::choose(int index, int choice)
+{
+    if (!isOpen() || index < 0 || index >= m_model->rows().size())
+        return;
+    const SettingRow r = m_model->rows()[index];
+    setIndex(index);
+    if (r.kind == SettingRow::Toggle)
+        set(r.id, choice > 0 ? S("true") : S("false"));
+    else if (choice >= 0 && choice < r.choices.size())
+        set(r.id, r.choices[choice].first);
+}
+
 void Settings::close()
 {
     if (!isOpen())
@@ -603,6 +695,10 @@ void Settings::set(const QString &key, const QString &value)
             lib->setFavorite(id, value == u"true");
         else if (key == u"game/hidden")
             lib->setHidden(id, value == u"true");
+        return refresh();
+    }
+    if (key == u"device/brightness") {
+        Device::setBrightness(value.toInt());
         return refresh();
     }
     if (!Config::instance()->setUserValue(key, value))
@@ -680,7 +776,7 @@ void Settings::activate(int index)
             return;
         }
         back();
-        return set(f.row.id, r.id == u"use" ? f.dir : QString());
+        return set(f.row.id, r.id == u"use" ? f.dir : r.id.startsWith(u"file:") ? r.desc : QString());
     }
     if (f.page == u"confirm-reset") {
         back();
@@ -717,6 +813,8 @@ void Settings::activate(int index)
                 : r.id.startsWith(u"media/") ? Media::folder(r.id.mid(6).chopped(4)) : QDir::homePath();
         }
         dir = esde::expandHome(dir);
+        if (r.files)
+            dir = QFileInfo(dir).isFile() ? QFileInfo(dir).absolutePath() : Media::folder(S("photo"));
         push(Frame{S("folder"), r, QFileInfo(dir).isDir() ? QDir::cleanPath(dir) : QDir::homePath(), 0});
         break;
     }

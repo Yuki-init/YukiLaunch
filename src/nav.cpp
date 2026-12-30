@@ -378,6 +378,7 @@ void Nav::jumpLetter(int dir)
 
 void Nav::selectSystem(int index)
 {
+    setToolbarIndex(-1);
     if (index != m_systemIndex)
         setSystem(index, true);
 }
@@ -395,6 +396,7 @@ void Nav::openSystem(int index)
 
 void Nav::selectGame(int index)
 {
+    setToolbarIndex(-1);
     setGame(index);
 }
 
@@ -441,6 +443,8 @@ void Nav::action(const QString &a)
 
     if (m_cross)
         return crossAction(a);
+    if (m_tileRows > 0 && tileAction(a))
+        return;
     if (m_view == u"systems") {
         const int c = std::max(1, m_systemColumns);
         if (a == u"left" || a == u"prevSystem" || (c == 1 && a == u"up"))
@@ -493,6 +497,83 @@ void Nav::action(const QString &a)
     } else if (a == u"favorite") {
         toggleFavorite();
     }
+}
+
+void Nav::resetLayout()
+{
+    setCross(false);
+    m_tileRows = 0;
+    m_toolbar.clear();
+    setToolbarIndex(-1);
+    emit layoutChanged();
+}
+
+void Nav::setToolbarIndex(int i)
+{
+    if (i == m_toolbarIndex)
+        return;
+    m_toolbarIndex = i;
+    emit toolbarIndexChanged();
+}
+
+// Directions among tiles in columns, and in the shortcuts above them. False: not one of those.
+bool Nav::tileAction(const QString &a)
+{
+    if (m_toolbarIndex >= 0) {
+        const int n = int(m_toolbar.size());
+        if (a == u"left" || a == u"right")
+            setToolbarIndex(std::clamp(m_toolbarIndex + (a == u"left" ? -1 : 1), 0, std::max(0, n - 1)));
+        else if (a == u"down" || a == u"back")
+            setToolbarIndex(-1);
+        else if (a == u"accept")
+            run(m_toolbar.value(m_toolbarIndex));
+        else if (a != u"up" && a != u"favorite") {
+            setToolbarIndex(-1);
+            return false;
+        }
+        return true;
+    }
+    const bool games = m_view == u"games";
+    const int n = games ? gameCount() : Library::instance()->systemCount();
+    const int i = games ? m_gameIndex : m_systemIndex, r = m_tileRows;
+    int to = i;
+    if (a == u"up") {
+        if (i % r == 0 && !m_toolbar.isEmpty())
+            setToolbarIndex(0);
+        else if (i % r > 0)
+            to = i - 1;
+    } else if (a == u"down") {
+        if (i % r < r - 1 && i + 1 < n)
+            to = i + 1;
+    } else if (a == u"left") {
+        if (i >= r)
+            to = i - r;
+    } else if (a == u"right") {
+        if (i + r < n)
+            to = i + r;
+        else if (i / r < (n - 1) / r) // the last column is shorter
+            to = n - 1;
+    } else {
+        return false;
+    }
+    if (to != i)
+        games ? setGame(to) : setSystem(to, true);
+    return true;
+}
+
+void Nav::openList(const QString &which)
+{
+    const Library *lib = Library::instance();
+    for (int i = 0; i < lib->systemCount(); ++i) {
+        const System &s = lib->system(i);
+        if ((which == u"favorites" && s.kind == System::Favorites) || (which == u"recent" && s.kind == System::Recent)
+            || (which == u"tools" && s.kind == System::Real && s.def.name == u"tools")) {
+            openSystem(i);
+            return;
+        }
+    }
+    showToast(which == u"favorites" ? QStringLiteral("No favorites yet")
+            : which == u"recent"    ? QStringLiteral("Nothing played yet") : QStringLiteral("No tools installed"));
 }
 
 void Nav::setCross(bool c)
@@ -670,6 +751,11 @@ void Nav::activateMenu(int index)
     if (id == u"power" || id == u"back")
         return showPowerMenu(id == u"power");
     closeMenu();
+    run(id);
+}
+
+void Nav::run(const QString &id)
+{
     if (id == u"suspend" || id == u"reboot" || id == u"poweroff") {
         if (id != u"suspend")
             showToast(id == u"reboot" ? QStringLiteral("Restarting…") : QStringLiteral("Turning off…"));
@@ -682,6 +768,15 @@ void Nav::activateMenu(int index)
             Settings::instance()->openGame(Library::instance()->game(g).path);
     } else if (id == u"settings") {
         Settings::instance()->open();
+    } else if (id == u"quick") {
+        Settings::instance()->openQuick();
+    } else if (id.startsWith(u"list:")) {
+        setToolbarIndex(-1);
+        openList(id.section(u':', 1));
+    } else if (id == u"bigger" || id == u"smaller") {
+        const int now = Config::instance()->tileRows(), rows = qBound(1, now + (id == u"bigger" ? -1 : 1), 3);
+        if (rows != now)
+            Config::instance()->setUserValue(QStringLiteral("general/tile_rows"), QString::number(rows));
     } else if (id.startsWith(u"media:")) {
         const QString kind = id.section(u':', 1);
         if (m_cross)

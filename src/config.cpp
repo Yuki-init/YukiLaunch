@@ -134,6 +134,14 @@ qreal Config::scale() const
     return ok && s > 0.25 && s < 4 ? s : 1.0;
 }
 
+QUrl Config::picture(const QString &key) const
+{
+    QString f = value(key);
+    if (f.startsWith(u"~/"))
+        f = QDir::homePath() + f.mid(1);
+    return !f.isEmpty() && QFileInfo(f).isFile() ? QUrl::fromLocalFile(f) : QUrl();
+}
+
 static QVariantMap readJson(const QString &file)
 {
     QFile f(file);
