@@ -14,7 +14,7 @@ echo 'this is not QML' > "$tmp/data/yukilaunch/themes/Broken/Single.qml"
 cat > "$tmp/ES-DE/themes/tiny/capabilities.xml" <<'X'
 <themeCapabilities><variant name="list"><label language="en_US">Text list</label></variant><variant name="big"><label language="en_US">Big art</label></variant></themeCapabilities>
 X
-mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here/../layouts/cross" "$tmp/data/yukilaunch/layouts/cross"
+mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here"/../layouts/* "$tmp/data/yukilaunch/layouts/"
 echo '<theme><view name="system"><text name="t"><text>tiny</text></text></view></theme>' > "$tmp/ES-DE/themes/tiny/theme.xml"
 export HOME="$tmp/home" YUKILAUNCH_MPV_ARGS="--ao=null --vo=null" # not this user's music, and no sound or window
 mkdir -p "$HOME"
@@ -39,7 +39,7 @@ seed auto '[input]\nlabels=auto\n'
 run scale :appearance "down,down,right,right,${wait10}down" &
 run clock :appearance down,down,down,accept &
 run theme :appearance "down,accept,down,accept,${wait10}up,down" &
-run estheme :appearance "accept,down,down,down,accept,${wait10}back,down,accept,down,down,accept,down,down,accept" &
+run estheme :appearance "accept,up,accept,${wait10}back,down,accept,down,down,accept,down,down,accept" &
 run file :appearance "down,down,right,${wait10}up" &
 run reset :controls favorite &
 run all :about up,accept,down,accept &
@@ -76,6 +76,14 @@ if command -v mpv > /dev/null; then
     med mvideo "accept,${wait10}${wait10}right,${wait10}back,${wait10}${wait10}none" --view media:video &
 fi
 med mphoto "accept,right,pageDown,back,back,back" --view media:photo &
+( XDG_CONFIG_HOME="$tmp/covers" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --set general/layout=covers --view games --system snes --actions down,right,left,left,pageDown,nextSystem,back > "$tmp/covers.log" 2>&1
+  echo "exit $?" >> "$tmp/covers.log" ) &
+for l in spotlight channels minimal; do
+    ( XDG_CONFIG_HOME="$tmp/l$l" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+        --rom-dir "$here/fixtures/ROMs" --set general/layout=$l --system snes --actions left,down,accept,right,down,back,menu > "$tmp/l$l.log" 2>&1
+      echo "exit $?" >> "$tmp/l$l.log" ) &
+done
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -117,6 +125,10 @@ if command -v mpv > /dev/null; then
     ok "music pauses for a game and goes on"  "log mgame 'game ended' && log mgame 'paused=three' && tail -2 $tmp/mgame.log | grep -q 'playing=three'"
     ok "no mpv is left behind"                "! pgrep -f 'input-ipc-server=.*--ao=null --vo=null' > /dev/null"
 fi
+ok "cover grid: rows, columns, pages, back"     "log covers 'after down:.*game=Brass Comet 10' && log covers 'after pageDown:.*system=snes' && log covers 'after nextSystem: view=games system=psx' && log covers 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/covers.log"
+for l in spotlight channels minimal; do
+    ok "$l: opens a system and goes back"     "log l$l 'after accept: view=games' && log l$l 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/l$l.log"
+done
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
