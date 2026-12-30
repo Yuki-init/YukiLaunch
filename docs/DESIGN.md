@@ -181,6 +181,8 @@ sort=name          ; name | played | time | rating | newest | oldest
 favorites_first=   ; true | false
 show_hidden=       ; true | false
 show_favorites=true
+show_most_played=false
+show_collections=true ; ES-DE's custom collections that are switched on there
 show_recent=true
 recent_count=50
 

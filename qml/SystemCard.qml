@@ -22,7 +22,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: title.top
         anchors.bottomMargin: Units.px(1.5)
-        name: card.kind === "favorites" ? "star" : "clock"
+        name: card.kind === "favorites" ? "star" : card.kind === "collection" ? "collection" : "clock"
         color: card.kind === "favorites" ? Theme.favorite : Theme.accent
         size: card.textSize * 1.6
     }

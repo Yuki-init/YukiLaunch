@@ -83,6 +83,7 @@ qt_add_qml_module(yukilaunch
         assets/icons/back.svg
         assets/icons/menu.svg
         assets/icons/clock.svg
+        assets/icons/collection.svg
         assets/icons/gamepad.svg
         assets/icons/yuki.svg
         assets/icons/cartridge.svg

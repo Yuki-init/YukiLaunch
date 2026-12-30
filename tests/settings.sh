@@ -68,6 +68,13 @@ go gemu menu,down,accept,accept,up,accept,back,accept --system snes --game 4 &
 go ghide "menu,down,accept,down,accept,accept,${wait10}accept,back,${wait10}none" --system gba --game 0 &
 go sortn none --system snes --game 0 --set library/sort=newest --set library/favorites_first=false &
 go sorto none --system snes --game 0 --set library/sort=oldest --set library/favorites_first=false &
+mkdir -p "$tmp/cES"; cp -r "$tmp/ES-DE/." "$tmp/cES"; mkdir -p "$tmp/cES/collections"
+printf '%%ROMPATH%%/snes/Winter Wolves (World).sfc\n%s/gba/Saltwind.gba\n%%ROMPATH%%/snes/gone.sfc\n' "$here/fixtures/ROMs" > "$tmp/cES/collections/custom-Cozy.cfg"
+cp "$tmp/cES/collections/custom-Cozy.cfg" "$tmp/cES/collections/custom-Off.cfg"
+sed -i '/CollectionSystemsCustom/d' "$tmp/cES/settings/es_settings.xml"; echo '<string name="CollectionSystemsCustom" value="Cozy,Missing" />' >> "$tmp/cES/settings/es_settings.xml"
+( XDG_CONFIG_HOME="$tmp/coll" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/cES" \
+    --rom-dir "$here/fixtures/ROMs" --system collection-Cozy --view games --set library/show_most_played=true --actions none,down,down,prevSystem > "$tmp/coll.log" 2>&1
+  echo "exit $?" >> "$tmp/coll.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -106,6 +113,7 @@ ok "play time is added up"                     "log playtime 'game ended (exit 0
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"
 ok "sorting by year, both ways"                "a=\$(grep -o 'game=.*' $tmp/sortn.log) && b=\$(grep -o 'game=.*' $tmp/sorto.log) && [ -n \"\$a\" ] && [ \"\$a\" != \"\$b\" ]"
+ok "ES-DE collections and most played"        "log coll 'after none:.*system=collection-Cozy game=Saltwind' && log coll 'after down:.*Winter Wolves' && [ \$(grep -c 'after down:.*Saltwind' $tmp/coll.log) = 1 ] && log coll 'after prevSystem:.*system=mostplayed'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

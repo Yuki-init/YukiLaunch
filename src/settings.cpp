@@ -406,6 +406,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games hidden here (Start, Game options) or in ES-DE."));
         rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));
         rows << toggle(S("library/show_recent"), S("Recently played list"), true, S("Shows the games you played last, next to the systems."));
+        rows << toggle(S("library/show_most_played"), S("Most played list"), false, S("Shows the games you spent the most time in."));
+        rows << toggle(S("library/show_collections"), S("ES-DE collections"), true, S("Shows the custom collections that are switched on in ES-DE."));
         SettingRow count = choice(S("library/recent_count"), S("Recently played: how many"),
                                   {{S("10"), S("10")}, {S("25"), S("25")}, {S("50"), S("50")}, {S("100"), S("100")}}, S("50"),
                                   S("The most games the recently played list shows."));

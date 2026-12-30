@@ -20,6 +20,7 @@ struct ScanResult
     esde::FindRules rules;
     QList<System> systems;
     QList<Game> games;
+    QList<QPair<QString, QStringList>> collections;
 };
 
 static const QStringList kMediaTypes = {
@@ -65,6 +66,24 @@ static QString stemOf(const QString &relative)
 }
 
 // show hidden and favourites first: YukiLaunch's settings over ES-DE's, which apply when these are empty
+// ES-DE's custom collections that are switched on there: collections/custom-<name>.cfg, one game's path on each line.
+static QList<QPair<QString, QStringList>> loadCollections(const esde::Paths &paths)
+{
+    QList<QPair<QString, QStringList>> out;
+    const QString on = esde::readSettings(paths.home).value(QStringLiteral("CollectionSystemsCustom"));
+    for (const QString &part : on.split(u',', Qt::SkipEmptyParts)) {
+        const QString name = part.trimmed();
+        QFile f(paths.home + QStringLiteral("/collections/custom-") + name + QStringLiteral(".cfg"));
+        if (name.contains(u'/') || !f.open(QIODevice::ReadOnly | QIODevice::Text))
+            continue;
+        QStringList files;
+        for (QString line : QString::fromUtf8(f.readAll()).split(u'\n', Qt::SkipEmptyParts))
+            files << QDir::cleanPath(esde::expandHome(line.trimmed().replace(QStringLiteral("%ROMPATH%"), paths.romDir)));
+        out << qMakePair(name, files);
+    }
+    return out;
+}
+
 static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride, QString showHidden, QString favoritesFirst)
 {
     ScanResult r;
@@ -74,6 +93,7 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
     if (!favoritesFirst.isEmpty())
         r.paths.favoritesFirst = favoritesFirst == u"true";
     r.rules = esde::loadFindRules(r.paths.home);
+    r.collections = loadCollections(r.paths);
     const QList<esde::SystemDef> defs = esde::loadSystems(r.paths.home, nullptr);
 
     for (const esde::SystemDef &def : defs) {
@@ -170,7 +190,8 @@ QString Library::homeSetting() const
 
 void Library::settingChanged(const QString &key)
 {
-    if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count" || key == u"library/sort") {
+    if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count" || key == u"library/sort"
+        || key == u"library/show_most_played" || key == u"library/show_collections") {
         rebuild();
         return;
     }
@@ -225,6 +246,7 @@ void Library::apply(ScanResult &&r)
 {
     m_paths = r.paths;
     m_rules = r.rules;
+    m_collections = r.collections;
     m_real = std::move(r.systems);
     m_games = std::move(r.games);
     for (Game &g : m_games) {
@@ -315,6 +337,45 @@ void Library::rebuild()
         s.def.fullName = QStringLiteral("Recently played");
         s.games = recent;
         m_systems << s;
+    }
+    if (cfg->flag(QStringLiteral("library/show_most_played"), false)) {
+        QList<int> most;
+        for (const System &s : std::as_const(m_real))
+            for (int id : s.games)
+                if (m_games[id].playCount > 0)
+                    most << id;
+        std::sort(most.begin(), most.end(), [&](int a, int b) { // by time, then by how often
+            const Game &x = m_games[a], &y = m_games[b];
+            return x.seconds != y.seconds ? x.seconds > y.seconds : x.playCount != y.playCount ? x.playCount > y.playCount : byName(a, b);
+        });
+        if (most.size() > 50)
+            most.resize(50);
+        if (!most.isEmpty()) {
+            System s;
+            s.kind = System::MostPlayed;
+            s.def.name = QStringLiteral("mostplayed");
+            s.def.fullName = QStringLiteral("Most played");
+            s.games = most;
+            m_systems << s;
+        }
+    }
+    if (!m_collections.isEmpty() && cfg->flag(QStringLiteral("library/show_collections"), true)) {
+        QHash<QString, int> byPath;
+        for (const System &s : std::as_const(m_real))
+            for (int id : s.games)
+                byPath.insert(m_games[id].path, id);
+        for (const auto &[name, files] : std::as_const(m_collections)) {
+            System s;
+            s.kind = System::Custom;
+            s.def.name = QStringLiteral("collection-") + name; // apart from a system of the same name
+            s.def.fullName = name;
+            for (const QString &f : files)
+                if (const auto it = byPath.constFind(f); it != byPath.constEnd() && !s.games.contains(*it))
+                    s.games << *it;
+            std::sort(s.games.begin(), s.games.end(), bySort);
+            if (!s.games.isEmpty())
+                m_systems << s;
+        }
     }
     m_systems << m_real;
     emit changed();
