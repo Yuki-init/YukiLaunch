@@ -49,7 +49,7 @@ public:
 signals:
     void revisionChanged();
 public:
-    enum Role { IdRole = Qt::UserRole + 1, NameRole, FavoriteRole, SystemNameRole, CoverRole, LetterRole, MediaRole };
+    enum Role { IdRole = Qt::UserRole + 1, NameRole, FavoriteRole, SystemNameRole, CoverRole, LetterRole };
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -78,7 +78,7 @@ class Nav : public QObject
     Q_PROPERTY(int systemColumns MEMBER m_systemColumns NOTIFY layoutChanged)
     Q_PROPERTY(int gameColumns MEMBER m_gameColumns NOTIFY layoutChanged)
     Q_PROPERTY(int pageSize MEMBER m_pageSize NOTIFY layoutChanged)
-    // a horizontal carousel of games (ES-DE themes): left/right move one game, up/down jump by letter
+    // a horizontal carousel of games: left/right move one game, up/down jump by letter
     Q_PROPERTY(bool gameHorizontal MEMBER m_gameHorizontal NOTIFY layoutChanged)
     // A cross (layouts/cross sets it): sections across, the selected one's rows up and down, always both in view.
     // Section 0 is the settings, then Media.kinds, then the systems. L2/R2 jump by letter, or by track in music.

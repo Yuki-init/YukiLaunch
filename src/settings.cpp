@@ -1,6 +1,5 @@
 #include "settings.h"
 #include "config.h"
-#include "esdetheme.h"
 #include "input.h"
 #include "library.h"
 #include "media.h"
@@ -25,7 +24,6 @@ static const QList<TopPage> &topPages()
 {
     static const QList<TopPage> pages = {
         {S("appearance"), S("Appearance"), S("Theme, colors, text size, clock and backgrounds.")},
-        {S("esde"), S("Theme"), S("The theme, its colors and its own options.")},
         {S("screens"), S("Screens"), S("One or two screens, and which one YukiLaunch uses.")},
         {S("controls"), S("Controls"), S("Which button confirms, where A is, and scrolling speed.")},
         {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
@@ -189,36 +187,6 @@ static Choices colorChoices()
     return Choices{{S("default"), S("Yuki")}} + Config::installedThemes();
 }
 
-static Choices layoutChoices()
-{
-    Choices c = Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts();
-    QStringList es;
-    const QString home = esde::paths(Library::instance()->homeSetting(), {}, {}).home;
-    for (const QString &root : esde::themeRoots(home, Config::instance()->value(S("esde/themes_dir"))))
-        for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
-            if (QFileInfo::exists(root + u'/' + d + S("/theme.xml")) && !es.contains(d))
-                es << d;
-    if (!es.isEmpty())
-        c << qMakePair(S("es-de"), S("Same as ES-DE"));
-    for (const QString &t : std::as_const(es))
-        c << qMakePair(S("es-de:") + t, S("ES-DE: ") + t);
-    return c;
-}
-
-// Both under Appearance and under Theme
-static SettingRow themeRow()
-{
-    return choice(S("general/layout"), S("Theme"), layoutChoices(), S("yuki"),
-                  S("How the screens are arranged. A theme made for one screen is not used on two, nor the other way round."));
-}
-
-static SettingRow colorsRow()
-{
-    const bool es = EsTheme::instance()->active();
-    return choice(S("general/theme"), es ? S("Menu colors") : S("Colors"), colorChoices(), S("default"),
-                  es ? S("The colors of YukiLaunch's menus. The ES-DE theme has its own.") : S("Works with every theme."));
-}
-
 static Choices screenChoices(const QString &key)
 {
     Choices c = {{S(""), S("Automatic")}};
@@ -343,7 +311,9 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Every setting goes back to this device's default. Favorites and play history stay."));
 
     } else if (f.page == u"appearance") {
-        rows << themeRow() << colorsRow();
+        rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
+                       S("How the screens are arranged. A theme made for one screen is not used on two, nor the other way round."));
+        rows << choice(S("general/theme"), S("Colors"), colorChoices(), S("default"), S("Works with every theme."));
         Choices sizes;
         for (int p = 70; p <= 160; p += 5)
             sizes << qMakePair(QString::number(p / 100.0), S("%1%").arg(p));
@@ -359,25 +329,6 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Shows the picture that PSP and PS3 games bring along, or a game's fan art, in place of its screenshot."));
         rows << folder(S("general/logos"), S("System logos"), S("From the theme"),
                        S("A folder with a logo for each system, named like snes.svg or snes.png."));
-
-    } else if (f.page == u"esde") {
-        const EsTheme *t = EsTheme::instance();
-        rows << themeRow() << colorsRow();
-        if (t->active()) {
-            const auto add = [&](const char *key, const QString &label, const QString &desc) {
-                const QString k = QLatin1String(key);
-                const auto offered = t->offered(k);
-                if (!offered.isEmpty())
-                    rows << choice(k, label, Choices{{QString(), S("Automatic")}} + offered, {}, desc);
-            };
-            add("esde/variant", S("Variant"), S("The theme's layout. Automatic follows ES-DE's setting."));
-            add("esde/color_scheme", S("ES-DE theme colors"), S("The ES-DE theme's own color schemes. Automatic follows ES-DE's setting."));
-            add("esde/font_size", S("Text size"), S("Automatic follows ES-DE's setting."));
-            add("esde/aspect_ratio", S("Aspect ratio"), S("Automatic uses the one closest to the screen's shape."));
-            add("esde/language", S("Language"), S("The language of the theme's own text. Automatic follows ES-DE or the system."));
-        }
-        rows << folder(S("esde/themes_dir"), S("Extra themes folder"), S("None"),
-                       S("Another folder to look for ES-DE themes in, besides ES-DE's own."));
 
     } else if (f.page == u"screens") {
         const bool two = QGuiApplication::screens().size() > 1;

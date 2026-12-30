@@ -84,7 +84,7 @@ void WindowManager::settingChanged(const QString &key)
     if (key.isEmpty() || key == u"screens/layout") // from now on over --layout
         m_layout = cfg->value(QStringLiteral("screens/layout"), QStringLiteral("auto"));
     m_swapped = cfg->flag(QStringLiteral("screens/swap"), false);
-    if (key.isEmpty() || key.startsWith(QStringLiteral("screens/")) || key.startsWith(QStringLiteral("esde/"))
+    if (key.isEmpty() || key.startsWith(QStringLiteral("screens/"))
         || key == u"general/theme" || key == u"general/layout" || key == u"general/scale" || key == u"general/logos")
         m_apply.start();
 }

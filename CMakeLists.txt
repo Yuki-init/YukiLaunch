@@ -44,26 +44,13 @@ set(YUKI_QML
     qml/LaunchOverlay.qml
     qml/GamePanel.qml
     qml/StateOverlay.qml
-    qml/EsData.qml
-    qml/EsItem.qml
-    qml/EsTintImage.qml
-    qml/EsImage.qml
-    qml/EsText.qml
-    qml/EsDateTime.qml
-    qml/EsRating.qml
-    qml/EsTextList.qml
-    qml/EsCarousel.qml
-    qml/EsHelp.qml
-    qml/EsSystemStatus.qml
-    qml/EsBadges.qml
-    qml/EsThemeView.qml
 )
 # QML files sit at the module root in the resources, so they see each other and the C++ types without imports.
 foreach(f IN LISTS YUKI_QML)
     get_filename_component(n ${f} NAME)
     set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})
 endforeach()
-set_source_files_properties(qml/Theme.qml qml/EsData.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_qml_module(yukilaunch
     URI Yuki
@@ -89,8 +76,6 @@ qt_add_qml_module(yukilaunch
         src/input.h src/input.cpp
         src/device.h src/device.cpp
         src/windows.h src/windows.cpp
-        src/esdetheme.h src/esdetheme.cpp
-        src/tintprovider.h src/tintprovider.cpp
     RESOURCES
         theme/theme.json
         resources/es_find_rules.xml

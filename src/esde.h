@@ -22,7 +22,7 @@ struct Command
 
 struct SystemDef
 {
-    QString name, fullName, path, platform, theme;
+    QString name, fullName, path, platform;
     QStringList extensions;
     QList<Command> commands;
 };
@@ -66,8 +66,6 @@ struct LaunchSpec
 QString expandHome(const QString &path);
 // es_settings.xml as name -> value
 QHash<QString, QString> readSettings(const QString &home);
-// Where an ES-DE theme can be installed, first match wins.
-QStringList themeRoots(const QString &home, const QString &extra);
 Paths paths(const QString &homeOverride, const QString &romOverride, const QString &mediaOverride);
 QList<SystemDef> loadSystems(const QString &home, QStringList *sources);
 FindRules loadFindRules(const QString &home);

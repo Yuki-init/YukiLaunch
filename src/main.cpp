@@ -2,11 +2,9 @@
 #include "config.h"
 #include "device.h"
 #include "esde.h"
-#include "esdetheme.h"
 #include "extras.h"
 #include "input.h"
 #include "launcher.h"
-#include "tintprovider.h"
 #include "library.h"
 #include "media.h"
 #include "nav.h"
@@ -70,15 +68,6 @@ static int run(int argc, char *argv[])
     Config::instance()->load(p.values(setOpt));
     Library *lib = Library::instance();
     lib->setOverrides(p.value(homeOpt), p.value(romOpt), p.value(mediaOpt));
-    const auto loadEsTheme = [lib] {
-        EsTheme::instance()->load(Config::instance()->layout(),
-                                  esde::paths(lib->homeSetting(), {}, {}).home);
-    };
-    loadEsTheme();
-    QObject::connect(Config::instance(), &Config::valueChanged, &app, [loadEsTheme](const QString &key) {
-        if (key.isEmpty() || key == u"general/layout" || key.startsWith(QStringLiteral("esde/")))
-            loadEsTheme();
-    });
     Nav *nav = Nav::instance();
     Launcher::instance()->setDryRun(p.isSet(dryOpt));
     power::setDryRun(p.isSet(dryOpt));
@@ -97,7 +86,6 @@ static int run(int argc, char *argv[])
     }
 
     QQmlEngine engine;
-    engine.addImageProvider(QStringLiteral("tint"), new TintProvider);
     QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
     WindowManager wm(&engine, p.value(layoutOpt), windowed);
 

@@ -49,24 +49,11 @@ void Config::loadIni(const QString &file, QHash<QString, QString> *into)
     }
 }
 
-// ES-DE themes were a general/theme until layouts and colours were set apart.
-static void moveEsTheme(QHash<QString, QString> *v)
-{
-    const QString theme = v->value(QStringLiteral("general/theme"));
-    if (!theme.startsWith(u"es-de"))
-        return;
-    v->remove(QStringLiteral("general/theme"));
-    if (!v->contains(QStringLiteral("general/layout")))
-        v->insert(QStringLiteral("general/layout"), theme);
-}
-
 void Config::load(const QStringList &overrides)
 {
     loadIni(QStringLiteral("/etc/yukilaunch/config.ini"), &m_base);
-    moveEsTheme(&m_base);
     QHash<QString, QString> user;
     loadIni(userFile(), &user);
-    moveEsTheme(&user);
     m_values = m_base;
     m_values.insert(user);
     m_user = QSet<QString>(user.keyBegin(), user.keyEnd());
@@ -76,7 +63,6 @@ void Config::load(const QStringList &overrides)
         if (eq > 0)
             cli.insert(o.left(eq).trimmed(), o.mid(eq + 1).trimmed());
     }
-    moveEsTheme(&cli);
     m_values.insert(cli);
     loadTheme();
 }
@@ -322,7 +308,7 @@ QString Config::systemIcon(const QString &system)
 QString Config::layoutDir() const
 {
     const QString l = layout();
-    if (l == u"yuki" || l.startsWith(u"es-de"))
+    if (l == u"yuki")
         return {};
     for (const QString &root : dataRoots(QStringLiteral("layouts")))
         if (QFileInfo::exists(root + l + QStringLiteral("/layout.json")))

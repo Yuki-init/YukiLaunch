@@ -1,10 +1,10 @@
 #!/bin/bash
-# Memory of ES-DE and YukiLaunch on the same library, theme and screen, each inside the same headless gamescope
+# Memory of ES-DE and YukiLaunch on the same library and screen, each inside the same headless gamescope
 # (TekNix's handheld compositor, no display needed), both through Xwayland, on the host's GPU driver.
 #   compare.sh OUT ESDE_ROOT GAMESCOPE_ROOT LIBDIR BENCH [WxH...]
 # ESDE_ROOT / GAMESCOPE_ROOT: extracted packages (usr/bin/...); LIBDIR: extra libraries they need on this host;
-# BENCH: from make-library.py. For each screen size, view (system, gamelist) and frontend (es-de, YukiLaunch with
-# the same ES-DE theme, YukiLaunch's own theme) the frontend runs for SETTLE seconds idle, then its memory is
+# BENCH: from make-library.py. For each screen size, view (system, gamelist) and frontend (es-de, YukiLaunch)
+# the frontend runs for SETTLE seconds idle, then its memory is
 # sampled (/proc: RSS, peak RSS, PSS; DRM fdinfo: GPU buffers) and gamescope takes a screenshot.
 set -u
 out=$1 esde=$2 gs=$3 libdir=$4 bench=$5; shift 5
@@ -60,11 +60,10 @@ for size in $sizes; do
   for view in system gamelist; do
     settings $view
     yv=systems; [ $view = gamelist ] && yv=games
-    for fe in ${FRONTENDS:-es-de yuki-esde-theme yuki-builtin}; do
+    for fe in ${FRONTENDS:-es-de yuki-builtin}; do
       tag=$fe-$size-$view
       case $fe in
         es-de) cmd=("$esde/usr/bin/es-de" --home "$home") ;;
-        yuki-esde-theme) cmd=(env QT_QPA_PLATFORM=xcb ESDE_RESOURCES_DIR="$home/ES-DE/resources" "$yuki" --esde-home "$home/ES-DE" --set general/theme=es-de --view $yv --system snes) ;;
         yuki-builtin) cmd=(env QT_QPA_PLATFORM=xcb ESDE_RESOURCES_DIR="$home/ES-DE/resources" "$yuki" --esde-home "$home/ES-DE" --view $yv --system snes) ;;
       esac
       rm -f "$out/$tag.mem"

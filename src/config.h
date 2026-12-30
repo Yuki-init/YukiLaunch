@@ -40,7 +40,7 @@ public:
     static QList<QPair<QString, QString>> installedThemes();
     // Installed layouts: folders in layouts/ with a layout.json, and the name it gives.
     static QList<QPair<QString, QString>> installedLayouts();
-    // general/layout: "yuki", an installed layout, "es-de" or "es-de:<theme>"
+    // general/layout: "yuki" or an installed layout
     QString layout() const { return value(QStringLiteral("general/layout"), QStringLiteral("yuki")); }
 
     qreal scale() const;
@@ -59,7 +59,7 @@ public:
     static QString systemIcon(const QString &system);
     // A QML file the layout or the theme brings (Single.qml, Top.qml, Bottom.qml), or an empty URL.
     QUrl themeQml(const QString &file) const;
-    QString layoutDir() const; // empty for the built-in one and ES-DE themes
+    QString layoutDir() const; // empty for the built-in one
 
 signals:
     void themeChanged();

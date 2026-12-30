@@ -45,10 +45,11 @@ library has loaded.
 ### Memory against ES-DE
 
 `tests/bench/make-library.py OUT [games]` writes a library in ES-DE's layout: 6 systems, with scraper-size media
-hard-linked per game. `tests/bench/compare.sh OUT ESDE_ROOT GAMESCOPE_ROOT LIBDIR BENCH [WxH...]` runs ES-DE,
-YukiLaunch with the same ES-DE theme and YukiLaunch with its own theme, each in headless gamescope, in the system
-and gamelist views. It records PSS, RSS and GPU buffers (DRM fdinfo) to `results.csv` and takes a screenshot of
-each run. Results from 2026-12-26 (aarch64, freedreno): `tests/bench/results-2026-12-26.csv`.
+hard-linked per game. `tests/bench/compare.sh OUT ESDE_ROOT GAMESCOPE_ROOT LIBDIR BENCH [WxH...]` runs ES-DE and
+YukiLaunch, each in headless gamescope, in the system and gamelist views. It records PSS, RSS and GPU buffers (DRM
+fdinfo) to `results.csv` and takes a screenshot of each run. Results from 2026-12-26 (aarch64, freedreno):
+`tests/bench/results-2026-12-26.csv` (`yuki-esde-theme` there is YukiLaunch drawing an ES-DE theme, which it no longer
+does).
 
 ## On TekNix
 

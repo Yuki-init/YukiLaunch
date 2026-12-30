@@ -1,7 +1,6 @@
 import QtQuick
 
-// Dual screen, top (DS/3DS style): what is selected on the bottom screen, large. Display only. ES-DE themes
-// are not used on two screens (they are laid out for one): docked to a TV, the single window uses them again.
+// Dual screen, top (DS/3DS style): what is selected on the bottom screen, large. Display only.
 Window {
     id: win
     color: Theme.bg

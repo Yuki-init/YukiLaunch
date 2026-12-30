@@ -61,9 +61,6 @@ the launch command, so no network port is opened; RetroArch may keep that settin
 get Quit alone. `screens/game_menu=false` turns it off; `two_screens/<system>` says whose games use both screens and so
 get none. Under sway the launcher first gives the focus to the top screen, which is where a game then opens.
 
-The dual layout always uses YukiLaunch's own look. ES-DE themes are laid out for one screen, so with
-`general/layout=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
-
 ## Several discs
 
 In systems whose files include `.m3u`, a game on several discs is one entry (`library/group_discs`):
@@ -156,34 +153,8 @@ install only ones you trust.
 (its games page is the built-in one), and `layouts/minimal` two plain lists: the lightest.
 `layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): icon grids to touch, and a banner above them.
 
-In the settings a layout is called a theme, and both are under Settings > Theme (and Appearance). An ES-DE theme is a
-layout too. An old `general/theme=es-de...` is read as `general/layout`.
-
-### ES-DE themes
-
-`general/layout=es-de` uses the theme ES-DE is set to (`Theme` in es_settings.xml); `general/layout=es-de:<name>`
-picks one. Themes are looked for in `esde/themes_dir`, `<ES-DE home>/themes`, `$ESDE_RESOURCES_DIR/../themes`,
-`/usr/share/es-de/themes` and `/usr/local/share/es-de/themes`. Tested with linear-es-de, modern-es-de and
-slate-es-de (including its per-system folders).
-
-`src/esdetheme.*` reads theme.xml: includes, variables (`${system.theme}` and the rest), variant, colorScheme,
-fontSize, language and aspectRatio blocks, and capabilities.xml. Variant, colour scheme and font size come from
-`[esde]`, then ES-DE's own Theme* settings, then the theme's first. The aspect ratio is the theme's nearest to the
-window. Each element becomes a QML component in `qml/Es*.qml`, placed with the theme's pos, size and origin as
-fractions of the window, so a theme scales the same way the built-in one does.
-
-| Supported | |
-|---|---|
-| image, video | video shows its `imageType` still (screenshot, miximage, titlescreen); no playback |
-| text, datetime, gamelistinfo, clock | theme fonts, case, line spacing, relative dates |
-| textlist, carousel | carousel: horizontal and vertical, item scale, opacity, per-system art |
-| rating, badges, helpsystem, systemstatus | badges: favorite and altemulator |
-
-Not supported yet: grid, animations and transitions, Lottie and GIF, `gameselector` with more than one entry,
-the screensaver and the theme's menu colours (menus stay YukiLaunch's). Tinted images (`color`) go through the
-`image://tint/` provider, which multiplies on the CPU at decode size, so it works on every renderer.
-
-ES-DE themes are only used in the single-screen layout: a dual-screen device keeps its DS/3DS layout (see Screens).
+In the settings a layout is called a theme, and both are under Settings > Appearance. ES-DE's own themes are not
+supported; an old setting that names one gives the built-in look.
 
 ## Settings
 
@@ -199,7 +170,7 @@ its default, and About > Reset all settings clears the user's file.
 
 ```ini
 [general]
-layout=yuki        ; yuki, cross, covers, spotlight, channels, minimal, es-de, es-de:<theme> or a folder in layouts/
+layout=yuki        ; yuki, cross, covers, spotlight, channels, minimal or a folder in layouts/
 theme=default
 scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true
@@ -252,12 +223,6 @@ slide_seconds=5
 
 [esde]
 home=              ; ES-DE's data folder; empty: $ESDE_APPDATA_DIR, then ~/ES-DE
-themes_dir=        ; extra folder of ES-DE themes
-variant=           ; theme variant, colour scheme, font size, aspect ratio, language
-color_scheme=      ; empty: ES-DE's own settings, then the theme's first
-font_size=
-aspect_ratio=      ; empty: the theme's nearest to the window
-language=
 ```
 
 ## Code
@@ -277,6 +242,4 @@ language=
 | `src/panel.*` | the game menu on the bottom screen |
 | `src/input.*` | keyboard and SDL3 gamepads, key repeat, button labels |
 | `src/windows.*` | screen layout, windows, docking, screenshots |
-| `src/esdetheme.*` | ES-DE theme.xml parser and the element model |
-| `src/tintprovider.*` | `image://tint/`: colour-multiplied images |
-| `qml/` | `Single`, `Top`, `Bottom` and their components; `Es*.qml`: ES-DE theme elements |
+| `qml/` | `Single`, `Top`, `Bottom` and their components |

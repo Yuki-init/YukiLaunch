@@ -8,14 +8,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -r "$here/fixtures/ES-DE" "$tmp/ES-DE"
 sed -i "s|%FIXTURE%|$here/fixtures|" "$tmp/ES-DE/custom_systems/es_find_rules.xml"
-mkdir -p "$tmp/data/yukilaunch/themes/Broken" "$tmp/ES-DE/themes/tiny"
+mkdir -p "$tmp/data/yukilaunch/themes/Broken"
 echo '{"colors":{"accent":"#ff0000"}}' > "$tmp/data/yukilaunch/themes/Broken/theme.json"
 echo 'this is not QML' > "$tmp/data/yukilaunch/themes/Broken/Single.qml"
-cat > "$tmp/ES-DE/themes/tiny/capabilities.xml" <<'X'
-<themeCapabilities><variant name="list"><label language="en_US">Text list</label></variant><variant name="big"><label language="en_US">Big art</label></variant></themeCapabilities>
-X
 mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here"/../layouts/* "$tmp/data/yukilaunch/layouts/"
-echo '<theme><view name="system"><text name="t"><text>tiny</text></text></view></theme>' > "$tmp/ES-DE/themes/tiny/theme.xml"
 export HOME="$tmp/home" YUKILAUNCH_MPV_ARGS="--ao=null --vo=null" # not this user's music, and no sound or window
 mkdir -p "$HOME"
 export QT_FORCE_STDERR_LOGGING=1 XDG_DATA_HOME="$tmp/data" QT_QUICK_BACKEND=software ESDE_RESOURCES_DIR=/nonexistent
@@ -31,7 +27,7 @@ seed() { mkdir -p "$tmp/$1/yukilaunch"; printf "$2" > "$tmp/$1/yukilaunch/config
 wait10=$(printf 'none,%.0s' $(seq 10)) # 0.6 s: time for the windows to be rebuilt
 
 seed file '[general]\ntheme=Broken\nscale=1.33\n'
-seed oldes '[general]\ntheme=es-de:tiny\n'
+seed oldes '[general]\ntheme=es-de:tiny\nlayout=es-de\n[esde]\nvariant=big\n'
 seed cross '[general]\nlayout=cross\n'
 seed reset '[input]\nswap_ab=true\nlabels=xbox\n'
 seed all '[general]\nclock24=false\n[input]\nlabels=xbox\n'
@@ -39,7 +35,6 @@ seed auto '[input]\nlabels=auto\n'
 run scale :appearance "down,down,right,right,${wait10}down" &
 run clock :appearance down,down,down,accept &
 run theme :appearance "down,accept,down,accept,${wait10}up,down" &
-run estheme :appearance "accept,up,accept,${wait10}back,down,accept,down,down,accept,down,down,accept" &
 run file :appearance "down,down,right,${wait10}up" &
 run reset :controls favorite &
 run all :about up,accept,down,accept &
@@ -48,7 +43,7 @@ run romdir :library "accept,accept,${wait10}down" &
 run recent :library "down,down,down,down,down,down,down,down,down,right" &
 run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
-run oldes :esde "down,down" &
+run oldes :appearance "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
@@ -213,7 +208,6 @@ ok "size rebuilds the window once"            "[ \$(grep -c 'single layout' $tmp
 ok "still running after the rebuild"          "log scale 'after down.*settings=Appearance > 24-hour'"
 ok "clock is saved as off"                    "has clock '^clock24=false$'"
 ok "a theme with broken QML falls back"       "has theme '^theme=Broken$' && log theme 'using the built-in one' && log theme 'exit 0'"
-ok "ES-DE theme and its variant"              "has estheme 'es-de:tiny' && has estheme '^variant=big$' && log estheme 'variant big'"
 ok "[general] in the file is read"            "log file 'Broken.*Single' || log file \"theme's Single.qml failed\""
 ok "a size typed in the file steps on"        "has file '^scale=1.4$' && has file '^theme=Broken$'"
 ok "X resets one setting"                     "! has reset swap_ab && has reset '^labels=xbox$'"
@@ -223,14 +217,14 @@ ok "games folder is saved and reloaded"       "has romdir '^rom_dir=.*fixtures/R
 ok "recent list off"                          "has recent '^show_favorites=false$'"
 ok "emulator per system"                      "grep -q . $tmp/emu/yukilaunch/config.ini && has emu 'emulators'"
 ok "swap screens is saved, still two windows" "has swap '^swap=true$' && [ \$(grep -c 'dual layout' $tmp/swap.log) = 2 ]"
-ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*settings=Theme >' && log nav 'after right: view=systems'"
+ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*settings=Screens >' && log nav 'after right: view=systems'"
 ok "one screen does not offer two"            "! has layout dual"
 ok "power: turn off and restart, in two steps" "log pwoff 'menu=poweroff' && [ \$(grep -c 'yukilaunch: power: poweroff' $tmp/pwoff.log) = 1 ] && log pwboot 'yukilaunch: power: reboot'"
 ok "power: back to the menu, then out"         "log pwback 'after back:.*menu=power' && tail -2 $tmp/pwback.log | grep -v menu= | grep -q 'after none' && ! grep -q 'yukilaunch: power' $tmp/pwback.log"
 ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
-ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
+ok "an old ES-DE theme gives the built-in look" "log oldes 'es-de:tiny.* not found, using the built-in one' && log oldes 'settings=Appearance > Text' && log oldes 'exit 0'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
-ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
+ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Screens >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
 ok "photos: next, zoom, back out"              "log mphoto 'after accept:.*photo 1/2 x1' && log mphoto 'after right:.*photo 2/2 x1' && log mphoto 'after pageDown:.*x2' && ! tail -2 $tmp/mphoto.log | grep -q media="
 if command -v mpv > /dev/null; then
     ok "music: folder, next, pause, resume, goes on" "log mmusic 'media=music/Album > 1 one playing=1 one' && grep -A3 'after nextSystem' $tmp/mmusic.log | grep -q '2 two' && log mmusic 'paused=2 two' && tail -2 $tmp/mmusic.log | grep -q 'view=systems.*playing=2 two'"
@@ -281,7 +275,6 @@ ok "systems by maker, oldest first, unknown last" "[ \"\$(order mkall)\" = 'mame
 ok "L and R jump from maker to maker"          "[ \"\$(order mkjump)\" = 'mame atari2600 nes psx scummvm tools scummvm tools scummvm ' ]"
 ok "or by name like the others"                "[ \"\$(order apoff)\" = 'atari2600 emulators ports snes tools ' ]"
 ok "systems that use both screens can be set"  "log two 'settings=Games that use both screens >' && grep -A3 'two_screens' $tmp/two/yukilaunch/config.ini | grep -q '=true$'"
-ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
 grep -hE 'qml.*(Error|Unable|undefined|loop)|TypeError|ReferenceError' "$tmp"/*.log | grep -v Broken | sort | uniq -c

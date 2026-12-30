@@ -135,12 +135,6 @@ QVariant GameModel::data(const QModelIndex &index, int role) const
     }
     case CoverRole: return mediaUrl(g, {"covers", "miximages", "screenshots", "titlescreens"});
     case LetterRole: return letterOf(g.name);
-    case MediaRole: {
-        QVariantMap m;
-        for (auto it = g.media.begin(); it != g.media.end(); ++it)
-            m.insert(it.key(), QUrl::fromLocalFile(it.value()).toString());
-        return m;
-    }
     }
     return {};
 }
@@ -148,8 +142,7 @@ QVariant GameModel::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> GameModel::roleNames() const
 {
     return {{IdRole, "gameId"}, {NameRole, "name"}, {FavoriteRole, "favorite"},
-            {SystemNameRole, "systemName"}, {CoverRole, "cover"}, {LetterRole, "letter"},
-            {MediaRole, "media"}};
+            {SystemNameRole, "systemName"}, {CoverRole, "cover"}, {LetterRole, "letter"}};
 }
 
 void GameModel::setIds(const QList<int> &ids)
@@ -268,8 +261,6 @@ QVariantMap Nav::game() const
         {QStringLiteral("playCount"), g.playCount},
         {QStringLiteral("playTime"), Library::duration(g.seconds)},
         {QStringLiteral("lastPlayed"), last},
-        {QStringLiteral("lastPlayedMs"), g.lastPlayed},
-        {QStringLiteral("releasedMs"), g.released},
         {QStringLiteral("altEmulator"), g.altEmulator},
         {QStringLiteral("system"), g.system},
         {QStringLiteral("systemName"), s ? s->def.fullName : g.system},

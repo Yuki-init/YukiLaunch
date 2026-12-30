@@ -89,18 +89,6 @@ QHash<QString, QString> readSettings(const QString &home)
     return out;
 }
 
-QStringList themeRoots(const QString &home, const QString &extra)
-{
-    QStringList roots;
-    if (!extra.isEmpty())
-        roots << expandHome(extra);
-    roots << home + QStringLiteral("/themes");
-    const QString res = qEnvironmentVariable("ESDE_RESOURCES_DIR");
-    if (!res.isEmpty())
-        roots << res + QStringLiteral("/../themes");
-    return roots << QStringLiteral("/usr/share/es-de/themes") << QStringLiteral("/usr/local/share/es-de/themes");
-}
-
 Paths paths(const QString &homeOverride, const QString &romOverride, const QString &mediaOverride)
 {
     Paths p;
@@ -150,7 +138,6 @@ static void parseSystems(const QString &file, QHash<QString, SystemDef> &into, Q
             d.fullName = d.name;
         d.path = childText(s, "path");
         d.platform = childText(s, "platform");
-        d.theme = childText(s, "theme");
         d.extensions = childText(s, "extension").split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
         for (QDomElement c = s.firstChildElement(QStringLiteral("command")); !c.isNull();
              c = c.nextSiblingElement(QStringLiteral("command")))
