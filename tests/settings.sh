@@ -108,6 +108,9 @@ go sorto none --system snes --game 0 --set library/sort=oldest --set library/fav
 ( XDG_CONFIG_HOME="$tmp/surprise" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --view games --system gba --actions menu,down,down,down,accept > "$tmp/surprise.log" 2>&1
   echo "exit $?" >> "$tmp/surprise.log" ) &
+( XDG_CONFIG_HOME="$tmp/pocket" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rgds.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --set general/layout=pocket --system snes --actions left,right,accept,down,right,back,menu > "$tmp/pocket.log" 2>&1
+  echo "exit $?" >> "$tmp/pocket.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -159,6 +162,7 @@ ok "game options: hide a game"                 "log ghide 'settings=Coral Circui
 ok "sorting by year, both ways"                "a=\$(grep -o 'game=.*' $tmp/sortn.log) && b=\$(grep -o 'game=.*' $tmp/sorto.log) && [ -n \"\$a\" ] && [ \"\$a\" != \"\$b\" ]"
 ok "search: finds, launches, shows the game"   "log search \"search='br' matches=2 on results 1\" && log search 'launch: .*Brass Comet 2' && log search 'after accept: view=games system=snes game=Brass Comet 2'"
 ok "surprise: another game of the open list"   "log surprise 'after accept: view=games system=gba' && ! log surprise 'after accept:.*game=Coral Circuit'"
+ok "pocket: two grids on two screens"          "log pocket 'after down: view=games system=snes game=Echo Valley' && log pocket 'after back: view=systems' && ! grep -q 'qml failed' $tmp/pocket.log"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

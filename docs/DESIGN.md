@@ -133,6 +133,7 @@ install only ones you trust.
 
 `layouts/spotlight` is a row of games over the selected one's picture and text, `layouts/channels` pages of system tiles
 (its games page is the built-in one), and `layouts/minimal` two plain lists: the lightest.
+`layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): icon grids to touch, and a banner above them.
 
 In the settings a layout is called a theme, and both are under Settings > Theme (and Appearance). An ES-DE theme is a
 layout too. An old `general/theme=es-de...` is read as `general/layout`.
