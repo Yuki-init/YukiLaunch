@@ -81,6 +81,8 @@ public:
 
     // A top page's name, or empty for the first menu. direct: back closes the page instead of showing the first menu.
     void open(const QString &page = {}, bool direct = false);
+    // The options of one game (by path): settings kept with the game, not in config.ini.
+    void openGame(const QString &path);
     static QVariantList pageList(); // the first menu's pages: id, label, desc
     void action(const QString &name);
     Q_INVOKABLE void activate(int index); // a tap
@@ -111,10 +113,14 @@ private:
     void back();
     void step(int dir);
     void set(const QString &key, const QString &value);
+    void reset(const QString &key);
+    QString stored(const QString &key, const QString &fallback) const; // what a row's key is set to
+    QList<SettingRow> gamePage() const;
     const SettingRow *current() const;
 
     SettingsModel *m_model;
     QList<Frame> m_stack;
+    QString m_gamePath; // openGame
     int m_index = 0;
     int m_pageSize = 6;
 };

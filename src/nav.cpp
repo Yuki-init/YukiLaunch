@@ -543,6 +543,8 @@ void Nav::openMenu()
     if (m_view == u"games" && !m_onSettings && id >= 0)
         add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
                                                                : QStringLiteral("Add to favorites"));
+    if (m_view == u"games" && !m_onSettings && id >= 0)
+        add("options", QStringLiteral("Game options"));
     if (m_dual)
         add("swap", QStringLiteral("Swap screens"));
     add("settings", QStringLiteral("Settings"));
@@ -571,6 +573,9 @@ void Nav::activateMenu(int index)
     closeMenu();
     if (id == u"favorite") {
         action(QStringLiteral("favorite"));
+    } else if (id == u"options") {
+        if (const int g = currentGameId(); g >= 0)
+            Settings::instance()->openGame(Library::instance()->game(g).path);
     } else if (id == u"settings") {
         Settings::instance()->open();
     } else if (id == u"swap") {

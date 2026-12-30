@@ -100,9 +100,8 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
         const QDir base(dir);
         for (const QString &f : std::as_const(files)) {
             const esde::GamelistEntry e = meta.games.value(QDir::cleanPath(f));
-            if (e.hidden && !r.paths.showHidden)
-                continue;
             Game g;
+            g.esdeHidden = g.hidden = e.hidden; // left out in rebuild(), after the user's own choices
             g.path = f;
             g.stem = stemOf(base.relativeFilePath(f));
             g.system = def.name;
@@ -231,15 +230,17 @@ void Library::apply(ScanResult &&r)
     for (Game &g : m_games) {
         if (auto f = m_favState.constFind(g.path); f != m_favState.constEnd())
             g.favorite = *f;
+        g.hidden = m_hideState.value(g.path, g.esdeHidden);
+        g.emulator = m_emuState.value(g.path);
         if (auto p = m_playState.constFind(g.path); p != m_playState.constEnd()) {
             g.playCount = std::max(g.esdePlayCount, p->count);
             g.lastPlayed = std::max(g.esdeLastPlayed, p->last);
             g.seconds = p->seconds;
         }
     }
-    qInfo("yukilaunch: %lld systems, %lld games (ROMs %s, ES-DE %s)", qlonglong(m_real.size()), qlonglong(m_games.size()),
-          qPrintable(m_paths.romDir), qPrintable(m_paths.home));
     rebuild();
+    qInfo("yukilaunch: %lld systems, %d games (ROMs %s, ES-DE %s)", qlonglong(m_real.size()), m_visible,
+          qPrintable(m_paths.romDir), qPrintable(m_paths.home));
 }
 
 void Library::rebuild()
@@ -255,8 +256,15 @@ void Library::rebuild()
     std::sort(m_real.begin(), m_real.end(), [&](const System &a, const System &b) {
         return coll.compare(a.def.fullName, b.def.fullName) < 0;
     });
+    if (!m_paths.showHidden) {
+        for (System &s : m_real)
+            s.games.removeIf([this](int id) { return m_games[id].hidden; });
+        m_real.removeIf([](const System &s) { return s.games.isEmpty(); });
+    }
+    m_visible = 0;
     QList<int> favs, recent;
     for (System &s : m_real) {
+        m_visible += int(s.games.size());
         std::sort(s.games.begin(), s.games.end(), [&](int a, int b) {
             if (m_paths.favoritesFirst && m_games[a].favorite != m_games[b].favorite)
                 return m_games[a].favorite;
@@ -330,6 +338,57 @@ void Library::setFavorite(int id, bool on)
     rebuild();
 }
 
+int Library::idOfPath(const QString &path) const
+{
+    for (int i = 0; i < m_games.size(); ++i)
+        if (m_games[i].path == path)
+            return i;
+    return -1;
+}
+
+void Library::setHidden(int id, bool on)
+{
+    if (id < 0 || id >= m_games.size() || m_games[id].hidden == on)
+        return;
+    m_games[id].hidden = on;
+    if (on == m_games[id].esdeHidden)
+        m_hideState.remove(m_games[id].path);
+    else
+        m_hideState.insert(m_games[id].path, on);
+    saveState();
+    if (on)
+        rebuild();
+    else
+        reload(); // it may have been left out of its list
+}
+
+void Library::setEmulator(int id, const QString &label)
+{
+    if (id < 0 || id >= m_games.size() || m_games[id].emulator == label)
+        return;
+    m_games[id].emulator = label;
+    if (label.isEmpty())
+        m_emuState.remove(m_games[id].path);
+    else
+        m_emuState.insert(m_games[id].path, label);
+    saveState();
+}
+
+QString Library::emulatorOf(const Game &g, bool own) const
+{
+    const System *s = realSystem(g.system);
+    if (!s || s->def.commands.isEmpty())
+        return {};
+    // YukiLaunch's choice for the game, ES-DE's for the game, YukiLaunch's for the system, ES-DE's for the system
+    for (const QString &label : {own ? g.emulator : QString(), g.altEmulator,
+                                 Config::instance()->value(QStringLiteral("emulators/") + g.system), s->altLabel})
+        if (!label.isEmpty())
+            for (const esde::Command &c : s->def.commands)
+                if (c.label == label)
+                    return label;
+    return s->def.commands.first().label;
+}
+
 void Library::markPlayed(int id)
 {
     if (id < 0 || id >= m_games.size())
@@ -380,15 +439,11 @@ bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
         *error = QStringLiteral("No launch command for %1").arg(g.system);
         return false;
     }
-    // The game's alternative emulator, else the system's (YukiLaunch's setting, then ES-DE's), else the first command.
     QString cmd = s->def.commands.first().command;
-    for (const QString &label : {g.altEmulator, Config::instance()->value(QStringLiteral("emulators/") + g.system), s->altLabel}) {
-        if (label.isEmpty())
-            continue;
-        const auto it = std::find_if(s->def.commands.begin(), s->def.commands.end(),
-                                     [&](const esde::Command &c) { return c.label == label; });
-        if (it != s->def.commands.end()) {
-            cmd = it->command;
+    const QString label = emulatorOf(g);
+    for (const esde::Command &c : s->def.commands) {
+        if (c.label == label) {
+            cmd = c.command;
             break;
         }
     }
@@ -417,6 +472,12 @@ void Library::loadState()
     const QJsonObject favs = o.value(QStringLiteral("favorites")).toObject();
     for (auto it = favs.begin(); it != favs.end(); ++it)
         m_favState.insert(it.key(), it.value().toBool());
+    const QJsonObject hide = o.value(QStringLiteral("hidden")).toObject();
+    for (auto it = hide.begin(); it != hide.end(); ++it)
+        m_hideState.insert(it.key(), it.value().toBool());
+    const QJsonObject emu = o.value(QStringLiteral("emulators")).toObject();
+    for (auto it = emu.begin(); it != emu.end(); ++it)
+        m_emuState.insert(it.key(), it.value().toString());
     const QJsonObject played = o.value(QStringLiteral("played")).toObject();
     for (auto it = played.begin(); it != played.end(); ++it) {
         const QJsonObject p = it.value().toObject();
@@ -428,7 +489,11 @@ void Library::loadState()
 
 void Library::saveState() const
 {
-    QJsonObject favs, played;
+    QJsonObject favs, played, hide, emu;
+    for (auto it = m_hideState.begin(); it != m_hideState.end(); ++it)
+        hide.insert(it.key(), it.value());
+    for (auto it = m_emuState.begin(); it != m_emuState.end(); ++it)
+        emu.insert(it.key(), it.value());
     for (auto it = m_favState.begin(); it != m_favState.end(); ++it)
         favs.insert(it.key(), it.value());
     for (auto it = m_playState.begin(); it != m_playState.end(); ++it)
@@ -439,6 +504,7 @@ void Library::saveState() const
     QSaveFile f(file);
     if (!f.open(QIODevice::WriteOnly))
         return;
-    f.write(QJsonDocument(QJsonObject{{QStringLiteral("favorites"), favs}, {QStringLiteral("played"), played}}).toJson());
+    f.write(QJsonDocument(QJsonObject{{QStringLiteral("favorites"), favs}, {QStringLiteral("played"), played},
+                                      {QStringLiteral("hidden"), hide}, {QStringLiteral("emulators"), emu}}).toJson());
     f.commit();
 }

@@ -58,6 +58,14 @@ echo "{\"played\":{\"$here/fixtures/ROMs/gba/Saltwind.gba\":{\"count\":4,\"last\
 ( XDG_DATA_HOME="$tmp/pt" XDG_CONFIG_HOME="$tmp/playtime" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 6 "$bin" --esde-home "$tmp/ptES" \
     --rom-dir "$here/fixtures/ROMs" --view games --system gba --game 3 --actions "accept,$(printf 'none,%.0s' $(seq 45))" > "$tmp/playtime.log" 2>&1
   echo "exit $?" >> "$tmp/playtime.log" ) &
+go() { # go NAME ACTIONS args: its own data folder too
+    local name=$1 actions=$2; shift 2; mkdir -p "$tmp/d$name"
+    XDG_DATA_HOME="$tmp/d$name" XDG_CONFIG_HOME="$tmp/$name" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" \
+        --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --dry-run --view games --actions "$actions" "$@" > "$tmp/$name.log" 2>&1
+    echo "exit $?" >> "$tmp/$name.log"
+}
+go gemu menu,down,accept,accept,up,accept,back,accept --system snes --game 4 &
+go ghide "menu,down,accept,down,accept,accept,${wait10}accept,back,${wait10}none" --system gba --game 0 &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -93,6 +101,8 @@ ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' &
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
+ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
+ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
