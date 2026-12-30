@@ -2,11 +2,14 @@
 #include "config.h"
 #include "launcher.h"
 #include "nav.h"
+#include "panel.h"
 
 #include <QDir>
 #include <QGuiApplication>
+#include <QLocalSocket>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 
@@ -60,10 +63,16 @@ WindowManager::WindowManager(QQmlEngine *engine, const QString &layout, QSize wi
     connect(Nav::instance(), &Nav::swapScreensRequested, this, [this] {
         Config::instance()->setUserValue(QStringLiteral("screens/swap"), m_swapped ? QStringLiteral("false") : QStringLiteral("true"));
     });
+    connect(Launcher::instance(), &Launcher::aboutToStart, this, &WindowManager::focusGameScreen);
+    connect(GamePanel::instance(), &GamePanel::activeChanged, this, [this] { showPanel(GamePanel::instance()->active()); });
     connect(Launcher::instance(), &Launcher::stateChanged, this, [this] {
         const QString s = Launcher::instance()->state();
         if (s == u"running")
+{
             setShown(false);
+            if (GamePanel::instance()->active()) // hiding a window can move the focus to the one that stays
+                QTimer::singleShot(100, this, &WindowManager::focusGameScreen);
+        }
         else if (s.isEmpty())
             setShown(true);
     });
@@ -181,10 +190,52 @@ QQuickWindow *WindowManager::create(const QString &role, QScreen *screen, int sl
     return win;
 }
 
+// sway opens a game on the screen with the focus, and RetroArch pauses without it: that must be the top screen, not the
+// one touched last. Asked of sway itself, since a Wayland client cannot give the focus away.
+void WindowManager::focusGameScreen() const
+{
+    const QString path = qEnvironmentVariable("SWAYSOCK");
+    const int top = int(m_roles.indexOf(QStringLiteral("Top")));
+    if (path.isEmpty() || top < 0 || !m_windows[top] || !m_windows[top]->screen())
+        return;
+    const QByteArray command = "focus output \"" + m_windows[top]->screen()->name().toUtf8() + '"';
+    const quint32 head[2] = {quint32(command.size()), 0}; // length and RUN_COMMAND, in the machine's byte order
+    QLocalSocket s;
+    s.connectToServer(path);
+    if (!s.waitForConnected(300))
+        return qWarning("yukilaunch: sway does not answer: %s", qPrintable(s.errorString()));
+    s.write("i3-ipc" + QByteArray(reinterpret_cast<const char *>(head), sizeof head) + command);
+    if (!s.waitForReadyRead(300) || !s.readAll().contains("true"))
+        qWarning("yukilaunch: sway could not focus %s", qPrintable(m_windows[top]->screen()->name()));
+}
+
+void WindowManager::showPanel(bool on)
+{
+    delete m_panel;
+    const int i = int(m_roles.indexOf(QStringLiteral("Bottom")));
+    if (!on || i < 0 || !m_windows[i])
+        return;
+    QQuickItem *page = m_windows[i]->contentItem();
+    QQmlComponent comp(m_engine);
+    comp.loadFromModule("Yuki", "GamePanel");
+    auto *item = qobject_cast<QQuickItem *>(comp.beginCreate(qmlContext(m_windows[i]) ? qmlContext(m_windows[i]) : m_engine->rootContext()));
+    if (!item) {
+        qWarning("yukilaunch: no game menu: %s", qPrintable(comp.errorString()));
+        return;
+    }
+    item->setParent(page);
+    item->setParentItem(page);
+    item->setZ(1000);
+    item->setSize(page->size());
+    comp.completeCreate();
+    m_panel = item;
+}
+
 void WindowManager::setShown(bool shown)
 {
-    for (const auto &w : std::as_const(m_windows)) {
-        if (!w)
+    for (int i = 0; i < m_windows.size(); ++i) {
+        QQuickWindow *w = m_windows[i];
+        if (!w || (!shown && m_panel && m_roles[i] == u"Bottom"))
             continue;
         if (shown) {
             m_windowed.isEmpty() ? w->showFullScreen() : w->show();
@@ -201,7 +252,7 @@ bool WindowManager::screenshot(const QString &dir, const QString &prefix) const
     QDir().mkpath(dir);
     bool ok = !m_windows.isEmpty();
     for (int i = 0; i < m_windows.size(); ++i) {
-        if (!m_windows[i])
+        if (!m_windows[i] || !m_windows[i]->isVisible())
             continue;
         const QString file = QStringLiteral("%1/%2%3.png").arg(dir, prefix, m_roles[i].toLower());
         const QImage img = m_windows[i]->grabWindow();

@@ -9,6 +9,7 @@
 #include "library.h"
 #include "media.h"
 #include "nav.h"
+#include "panel.h"
 #include "player.h"
 #include "search.h"
 #include "settings.h"
@@ -124,6 +125,9 @@ static int run(int argc, char *argv[])
                 if (const Search *s = Search::instance(); s->isOpen())
                     out << " search='" << s->query() << "' matches=" << s->total() << (s->onResults() ? " on results " : " on keys ")
                         << (s->onResults() ? s->index() : s->key());
+                if (const GamePanel *gp = GamePanel::instance(); gp->active())
+                    out << " panel=" << (gp->controls() ? "retroarch" : "quit only") << (gp->paused() ? " paused" : "")
+                        << " restore='" << gp->restorePoint() << "' message='" << gp->message() << "' question='" << gp->question() << "'";
                 if (Settings::instance()->isOpen())
                     out << " settings=" << Settings::instance()->title() << " > " << Settings::instance()->label();
                 out << Qt::endl;

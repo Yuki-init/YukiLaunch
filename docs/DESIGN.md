@@ -53,6 +53,14 @@ down jump by letter (`Nav.gameHorizontal`). Swipe to scroll and the centred tile
 it, and tap the selected one to open or launch it. Drag the scrubber under the row to jump through a long list;
 the current letter shows while you drag.
 
+While a game runs, the bottom screen keeps a menu for it (`GamePanel.qml`), like a console's Virtual Console:
+restore points, pause, fast forward, screenshot, RetroArch's menu, the disc (for a game started from an `.m3u`), reset
+and quit. Touch only, the pad stays with the
+game. After 20 s it goes dark until touched. RetroArch takes the commands on its stdin (`stdin_cmd_enable`, appended to
+the launch command, so no network port is opened; RetroArch may keep that setting in its own config). Other emulators
+get Quit alone. `screens/game_menu=false` turns it off; `two_screens/<system>` says whose games use both screens and so
+get none. Under sway the launcher first gives the focus to the top screen, which is where a game then opens.
+
 The dual layout always uses YukiLaunch's own look. ES-DE themes are laid out for one screen, so with
 `general/layout=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
 
@@ -192,11 +200,15 @@ bottom=
 single=
 swap=false
 prefer_external=true
+game_menu=true     ; two screens: a menu for the running game on the bottom one
 
 [input]
 labels=nintendo    ; nintendo (A on the right, every pad's default) | xbox (A at the bottom)
 repeat=normal      ; scrolling speed while a direction is held: slow | normal | fast
 swap_ab=false      ; confirm with B instead of A
+
+[two_screens]
+; <system>=true | false: whether its games use both screens, so there is no game menu; unset: nds, n3ds and wiiu do
 
 [library]
 rom_dir=           ; empty, for these four: ES-DE's setting
@@ -240,6 +252,7 @@ language=
 | `src/nav.*` | view state, input actions, menu, system and game models |
 | `src/settings.*` | the settings menu: pages, rows, folder browser |
 | `src/launcher.*` | runs the emulator, hides the windows while it runs |
+| `src/panel.*` | the game menu on the bottom screen |
 | `src/input.*` | keyboard and SDL3 gamepads, key repeat, button labels |
 | `src/windows.*` | screen layout, windows, docking, screenshots |
 | `src/esdetheme.*` | ES-DE theme.xml parser and the element model |

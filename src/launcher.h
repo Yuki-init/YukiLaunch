@@ -34,11 +34,12 @@ public:
     QString gameName() const { return m_gameName; }
 
 signals:
+    void aboutToStart(); // the game's process is next
     void stateChanged();
 
 private:
     Launcher() = default;
-    void start(const esde::LaunchSpec &spec, int gameId);
+    void start(esde::LaunchSpec spec, int gameId);
     void setState(const QString &s);
 
     QString m_state, m_gameName;

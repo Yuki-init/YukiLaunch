@@ -118,6 +118,38 @@ sed -i '/CollectionSystemsCustom/d' "$tmp/cES/settings/es_settings.xml"; echo '<
 ( XDG_CONFIG_HOME="$tmp/coll" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/cES" \
     --rom-dir "$here/fixtures/ROMs" --system collection-Cozy --view games --set library/show_most_played=true --actions none,down,down,prevSystem > "$tmp/coll.log" 2>&1
   echo "exit $?" >> "$tmp/coll.log" ) &
+# the game menu on the bottom screen: a stand-in RetroArch that takes the same stdin commands
+mkdir -p "$tmp/bin" "$tmp/states/core" "$tmp/gmES"; cp -r "$tmp/ES-DE/." "$tmp/gmES"
+cat > "$tmp/bin/retroarch" <<X
+#!/bin/bash
+echo "args \$*"; s=PLAYING
+while read -r c; do
+    case \$c in
+    GET_CONFIG*) printf 'GET_CONFIG_PARAM savestate_directory $tmp/states' ;;
+    GET_STATUS) echo "GET_STATUS \$s gba,Saltwind,crc32=0" ;;
+    PAUSE_TOGGLE) [ \$s = PAUSED ] && s=PLAYING || s=PAUSED ;;
+    QUIT) echo quitting; exit 0 ;;
+    *) echo "did \$c"; [ \$c = SAVE_STATE ] && echo x > "$tmp/states/core/\$(sed 's/.*\///;s/\.[^.]*$//' <<< "\$*").state" ;;
+    esac
+done
+X
+printf '#!/bin/bash\nsleep 20 & wait\n' > "$tmp/bin/other"; chmod +x "$tmp/bin/"*
+sed -i "s|<rule type=\"systempath\"><entry>echo<|<rule type=\"staticpath\"><entry>$tmp/bin/retroarch<|" "$tmp/gmES/custom_systems/es_find_rules.xml"
+cp -r "$tmp/gmES" "$tmp/goES"; sed -i "s|bin/retroarch|bin/other|" "$tmp/goES/custom_systems/es_find_rules.xml"
+# menu NAME ES-DE SCREEN ACTIONS [args...]
+gamemenu() {
+    local name=$1 es=$2 screen=$3 actions=$4; shift 4
+    XDG_DATA_HOME="$tmp/d$name" XDG_CONFIG_HOME="$tmp/$name" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/$screen.json" timeout 30 "$bin" --esde-home "$tmp/$es" \
+        --rom-dir "$here/fixtures/ROMs" --view games --system gba --game 3 --actions "$actions" "$@" > "$tmp/$name.log" 2>&1
+    echo "exit $?" >> "$tmp/$name.log"
+}
+gamemenu gmenu gmES rgds "accept,$wait10${wait10}panel:load,panel:save,$wait10${wait10}panel:pause,${wait10}panel:load,panel:no,panel:reset,panel:yes,panel:quit,panel:yes,$wait10$wait10" &
+gamemenu gother goES rgds "accept,${wait10}panel:quit,panel:yes,$wait10$wait10" &
+gamemenu gsingle gmES rg35xxh "accept,${wait10}none" &
+gamemenu gboth gmES rgds "accept,${wait10}none" --set two_screens/gba=true &
+mkdir -p "$tmp/dROMs/psx"; printf 'Night (Disc 1).chd\n# a comment\nNight (Disc 2).chd\n\nNight (Disc 3).chd\n' > "$tmp/dROMs/psx/Night.m3u"
+gamemenu gdisc gmES rgds "none,accept,$wait10${wait10}panel:nextDisc,panel:nextDisc,$wait10$wait10${wait10}none" --rom-dir "$tmp/dROMs" --system psx --game 0 &
+SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -171,6 +203,13 @@ ok "search: finds, launches, shows the game"   "log search \"search='br' matches
 ok "surprise: another game of the open list"   "log surprise 'after accept: view=games system=gba' && ! log surprise 'after accept:.*game=Coral Circuit'"
 ok "pocket: two grids on two screens"          "log pocket 'after down: view=games system=snes game=Echo Valley' && log pocket 'after back: view=systems' && ! grep -q 'qml failed' $tmp/pocket.log"
 ok "ES-DE collections and most played"        "log coll 'after none:.*system=collection-Cozy game=Saltwind' && log coll 'after down:.*Winter Wolves' && [ \$(grep -c 'after down:.*Saltwind' $tmp/coll.log) = 1 ] && log coll 'after prevSystem:.*system=mostplayed'"
+g=$tmp/dgmenu/yukilaunch/launch.log
+ok "game menu: restore point, pause, reset, quit" "log gmenu \"after panel:load:.*panel=retroarch restore='' message='' question=''\" && log gmenu \"restore='Today.*message='Restore point created'\" && log gmenu 'panel=retroarch paused' && log gmenu \"after panel:load:.*question='Go back\" && log gmenu \"after panel:no:.*question=''\" && grep -q 'did RESET' $g && ! grep -q 'did LOAD_STATE' $g && grep -q quitting $g && log gmenu 'game ended (exit 0)' && ! tail -2 $tmp/gmenu.log | grep -q panel="
+ok "game menu: RetroArch is told to listen"    "grep -q 'args --appendconfig $tmp/dgmenu/yukilaunch/retroarch.cfg -L .*Saltwind' $g && grep -q 'stdin_cmd_enable = \"true\"' $tmp/dgmenu/yukilaunch/retroarch.cfg"
+ok "game menu: another emulator can be quit"   "log gother 'panel=quit only' && log gother 'game ended' && ! pgrep -f '$tmp/bin/other' > /dev/null"
+ok "no game menu on one screen, or where the game has both" "! log gsingle panel= && ! log gboth panel= && ! grep -q appendconfig $tmp/dgsingle/yukilaunch/launch.log $tmp/dgboth/yukilaunch/launch.log"
+ok "game menu: a disc change opens and closes the tray" "[ \"\$(grep -o 'did DISK.*' $tmp/dgdisc/yukilaunch/launch.log | tr '\\n' ' ')\" = 'did DISK_EJECT_TOGGLE did DISK_NEXT did DISK_EJECT_TOGGLE ' ]"
+ok "systems that use both screens can be set"  "log two 'settings=Games that use both screens >' && grep -A3 'two_screens' $tmp/two/yukilaunch/config.ini | grep -q '=true$'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

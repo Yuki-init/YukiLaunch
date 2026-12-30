@@ -3,6 +3,7 @@
 #include "launcher.h"
 #include "library.h"
 #include "media.h"
+#include "panel.h"
 #include "player.h"
 #include "search.h"
 #include "settings.h"
@@ -390,6 +391,8 @@ void Nav::launchGame(int index)
 
 void Nav::action(const QString &a)
 {
+    if (a.startsWith(u"panel:")) // --actions; else its buttons are touched
+        return GamePanel::instance()->press(a.mid(6));
     if (Player::instance()->video())
         return Player::instance()->videoAction(a);
     if (Launcher::instance()->busy())

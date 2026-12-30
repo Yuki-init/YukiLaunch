@@ -1,6 +1,7 @@
 #include "launcher.h"
 #include "library.h"
 #include "nav.h"
+#include "panel.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -76,8 +77,9 @@ void Launcher::externalEnded()
         setState({});
 }
 
-void Launcher::start(const esde::LaunchSpec &spec, int gameId)
+void Launcher::start(esde::LaunchSpec spec, int gameId)
 {
+    const bool panel = GamePanel::instance()->prepare(gameId, &spec);
     const QString log = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/launch.log");
     QDir().mkpath(QFileInfo(log).absolutePath());
     {
@@ -93,7 +95,9 @@ void Launcher::start(const esde::LaunchSpec &spec, int gameId)
     p->setWorkingDirectory(spec.workDir.isEmpty() ? QDir::homePath() : spec.workDir);
     p->setProcessChannelMode(QProcess::MergedChannels);
     p->setStandardOutputFile(log, QIODevice::Append);
-    connect(p, &QProcess::started, this, [this, gameId] {
+    connect(p, &QProcess::started, this, [this, gameId, panel, p, log] {
+        if (panel)
+            GamePanel::instance()->started(p, log); // before the windows go: the bottom one stays
         setState(QStringLiteral("running"));
         m_ran.start();
         m_gamePath = Library::instance()->game(gameId).path;
@@ -111,10 +115,12 @@ void Launcher::start(const esde::LaunchSpec &spec, int gameId)
         qInfo("yukilaunch: game ended (%s %d) after %lld s", status == QProcess::NormalExit ? "exit" : "crash", code, seconds);
         Library::instance()->addPlayTime(m_gamePath, seconds);
         m_ran.invalidate();
+        GamePanel::instance()->ended();
         if (status == QProcess::CrashExit || (code != 0 && code != 1))
             Nav::instance()->showToast(QStringLiteral("The emulator stopped with an error (see launch.log)"));
         setState({});
         p->deleteLater();
     });
+    emit aboutToStart();
     p->start();
 }

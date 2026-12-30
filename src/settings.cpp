@@ -5,6 +5,7 @@
 #include "library.h"
 #include "media.h"
 #include "nav.h"
+#include "panel.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -378,7 +379,20 @@ QList<SettingRow> Settings::page(const Frame &f) const
                            S("Shows the art and details in the two-screen layout."));
             rows << choice(S("screens/bottom"), S("Bottom screen"), screenChoices(S("screens/bottom")), {},
                            S("Shows the list to touch in the two-screen layout."));
+            rows << toggle(S("screens/game_menu"), S("Game menu on the bottom screen"), true,
+                           S("While a game plays on the top screen: restore points, pause, reset and quit, to touch."));
+            if (cfg->flag(S("screens/game_menu"), true))
+                rows << simple(SettingRow::Page, S("two-screens"), S("Games that use both screens"), S("The systems that get the bottom screen to themselves."));
             rows << toggle(S("screens/swap"), S("Swap top and bottom"), false, S("Use this if the two screens are the wrong way round."));
+        }
+
+    } else if (f.page == u"two-screens") {
+        for (const System &s : lib->realSystems()) {
+            if (s.def.name == u"tools")
+                continue;
+            SettingRow r = toggle(S("two_screens/") + s.def.name, s.def.fullName, GamePanel::usesBothScreens(s.def.name),
+                                  S("On: no game menu below while this system's games run."));
+            rows << r;
         }
 
     } else if (f.page == u"controls") {
@@ -481,6 +495,8 @@ QString Settings::title() const
         return shortPath(f.dir);
     if (f.page == u"confirm-reset")
         return S("Reset all settings?");
+    if (f.page == u"two-screens")
+        return S("Games that use both screens");
     if (f.page == u"game") {
         const int id = Library::instance()->idOfPath(m_gamePath);
         return id < 0 ? S("Game options") : Library::instance()->game(id).name;

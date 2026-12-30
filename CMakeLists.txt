@@ -41,6 +41,7 @@ set(YUKI_QML
     qml/SearchPage.qml
     qml/Toast.qml
     qml/LaunchOverlay.qml
+    qml/GamePanel.qml
     qml/StateOverlay.qml
     qml/EsData.qml
     qml/EsItem.qml
@@ -78,6 +79,7 @@ qt_add_qml_module(yukilaunch
         src/player.h src/player.cpp
         src/search.h src/search.cpp
         src/launcher.h src/launcher.cpp
+        src/panel.h src/panel.cpp
         src/input.h src/input.cpp
         src/device.h src/device.cpp
         src/windows.h src/windows.cpp
@@ -100,6 +102,15 @@ qt_add_qml_module(yukilaunch
         assets/icons/shuffle.svg
         assets/icons/pause.svg
         assets/icons/play.svg
+        assets/icons/save.svg
+        assets/icons/disc-next.svg
+        assets/icons/disc-prev.svg
+        assets/icons/restore.svg
+        assets/icons/reset.svg
+        assets/icons/forward.svg
+        assets/icons/camera.svg
+        assets/icons/sliders.svg
+        assets/icons/power.svg
         assets/icons/cartridge.svg
         assets/icons/disc.svg
         assets/icons/handheld.svg
