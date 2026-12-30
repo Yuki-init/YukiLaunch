@@ -53,6 +53,11 @@ run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/covers" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --set general/layout=covers --view games --system snes --actions down,right,left,left,pageDown,nextSystem,back > "$tmp/covers.log" 2>&1
   echo "exit $?" >> "$tmp/covers.log" ) &
+for l in spotlight channels minimal; do
+    ( XDG_CONFIG_HOME="$tmp/l$l" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+        --rom-dir "$here/fixtures/ROMs" --set general/layout=$l --system snes --actions left,down,accept,right,down,back,menu > "$tmp/l$l.log" 2>&1
+      echo "exit $?" >> "$tmp/l$l.log" ) &
+done
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -88,6 +93,9 @@ ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' &
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
 ok "cover grid: rows, columns, pages, back"     "log covers 'after down:.*game=Brass Comet 10' && log covers 'after pageDown:.*system=snes' && log covers 'after nextSystem: view=games system=psx' && log covers 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/covers.log"
+for l in spotlight channels minimal; do
+    ok "$l: opens a system and goes back"     "log l$l 'after accept: view=games' && log l$l 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/l$l.log"
+done
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
