@@ -3,6 +3,7 @@
 #include "input.h"
 #include "launcher.h"
 #include "library.h"
+#include "settings.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -370,6 +371,8 @@ void Nav::action(const QString &a)
     if (Launcher::instance()->busy())
         return;
 
+    if (Settings::instance()->isOpen())
+        return Settings::instance()->action(a);
     if (m_menuOpen) {
         const int n = int(m_menuItems.size());
         if (a == u"up" || a == u"left")
@@ -459,6 +462,7 @@ void Nav::openMenu()
         add("swap", QStringLiteral("Swap screens"));
     if (Input::instance()->gamepad())
         add("swapab", Input::instance()->swapAB() ? QStringLiteral("Swap A and B: on") : QStringLiteral("Swap A and B: off"));
+    add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
     add("quit", QStringLiteral("Quit YukiLaunch"));
     add("close", QStringLiteral("Close"));
@@ -484,6 +488,8 @@ void Nav::activateMenu(int index)
     closeMenu();
     if (id == u"favorite") {
         action(QStringLiteral("favorite"));
+    } else if (id == u"settings") {
+        Settings::instance()->open();
     } else if (id == u"swap") {
         emit swapScreensRequested();
     } else if (id == u"swapab") {
@@ -518,4 +524,6 @@ void Nav::start(const QString &view, const QString &system, int game)
         setGame(game);
     if (view == u"games")
         openSystem(m_systemIndex);
+    else if (view.startsWith(u"settings"))
+        Settings::instance()->open(view.section(u':', 1));
 }

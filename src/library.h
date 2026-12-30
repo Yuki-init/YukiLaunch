@@ -54,15 +54,21 @@ public:
 
     void setOverrides(const QString &home, const QString &romDir, const QString &mediaDir);
     Q_INVOKABLE void reload();
+    // --esde-home, else the esde/home setting (empty: esde::paths decides)
+    QString homeSetting() const;
 
     bool loading() const { return m_loading; }
     int systemCount() const { return int(m_systems.size()); }
     QString romDirectory() const { return m_paths.romDir; }
     QString esdeHome() const { return m_paths.home; }
+    QString mediaDirectory() const { return m_paths.mediaDir; }
 
     const System &system(int i) const { return m_systems.at(i); }
     int indexOfSystem(const QString &name) const;
     const System *realSystem(const QString &name) const;
+    const QList<System> &realSystems() const { return m_real; }
+    // Whether a system's launch command has its emulator (and core) installed.
+    bool commandAvailable(const System &s, const esde::Command &c) const;
     const Game &game(int id) const { return m_games.at(id); }
     int gameCount() const { return int(m_games.size()); }
 
@@ -77,6 +83,7 @@ signals:
 
 private:
     Library();
+    void settingChanged(const QString &key);
     void apply(ScanResult &&r);
     void rebuild();   // sort systems, rebuild collections
     void loadState();

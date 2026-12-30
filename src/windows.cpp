@@ -46,9 +46,19 @@ WindowManager::WindowManager(QQmlEngine *engine, const QString &layout, QSize wi
         connect(qApp, &QGuiApplication::screenAdded, &m_rebuild, qOverload<>(&QTimer::start));
         connect(qApp, &QGuiApplication::screenRemoved, &m_rebuild, qOverload<>(&QTimer::start));
     }
+    // Settings: rebuilding makes every size and colour new. Later, not now: the change can come from a tap in a window
+    // this deletes, and stepping through values should not rebuild for each one.
+    m_apply.setSingleShot(true);
+    m_apply.setInterval(200);
+    connect(&m_apply, &QTimer::timeout, this, [this] {
+        if (Launcher::instance()->busy())
+            m_rebuild.start();
+        else
+            build();
+    });
+    connect(Config::instance(), &Config::valueChanged, this, &WindowManager::settingChanged);
     connect(Nav::instance(), &Nav::swapScreensRequested, this, [this] {
-        m_swapped = !m_swapped;
-        build();
+        Config::instance()->setUserValue(QStringLiteral("screens/swap"), m_swapped ? QStringLiteral("false") : QStringLiteral("true"));
     });
     connect(Launcher::instance(), &Launcher::stateChanged, this, [this] {
         const QString s = Launcher::instance()->state();
@@ -57,6 +67,17 @@ WindowManager::WindowManager(QQmlEngine *engine, const QString &layout, QSize wi
         else if (s.isEmpty())
             setShown(true);
     });
+}
+
+void WindowManager::settingChanged(const QString &key)
+{
+    const Config *cfg = Config::instance();
+    if (key.isEmpty() || key == u"screens/layout") // from now on over --layout
+        m_layout = cfg->value(QStringLiteral("screens/layout"), QStringLiteral("auto"));
+    m_swapped = cfg->flag(QStringLiteral("screens/swap"), false);
+    if (key.isEmpty() || key.startsWith(QStringLiteral("screens/")) || key.startsWith(QStringLiteral("esde/"))
+        || key == u"general/theme" || key == u"general/scale" || key == u"general/logos")
+        m_apply.start();
 }
 
 WindowManager::~WindowManager()
@@ -97,7 +118,7 @@ void WindowManager::build()
         QScreen *bottom = byName(cfg->value(QStringLiteral("screens/bottom")));
         if (!top)
             top = pool.value(0, QGuiApplication::primaryScreen());
-        if (!bottom) {
+        if (!bottom || bottom == top) {
             pool.removeAll(top);
             bottom = pool.value(0, top); // one screen: both windows on it (testing)
         }
@@ -125,6 +146,14 @@ QQuickWindow *WindowManager::create(const QString &role, QScreen *screen, int sl
         comp.loadFromModule("Yuki", role);
     QObject *obj = comp.isReady() ? comp.create() : nullptr;
     auto *win = qobject_cast<QQuickWindow *>(obj);
+    if (!win && !themed.isEmpty()) { // a broken theme must not leave the user without a window to change it in
+        qWarning("yukilaunch: the theme's %s.qml failed, using the built-in one: %s", qPrintable(role), qPrintable(comp.errorString()));
+        delete obj;
+        QQmlComponent builtin(m_engine);
+        builtin.loadFromModule("Yuki", role);
+        obj = builtin.isReady() ? builtin.create() : nullptr;
+        win = qobject_cast<QQuickWindow *>(obj);
+    }
     if (!win) {
         qCritical("yukilaunch: cannot create the %s window: %s", qPrintable(role), qPrintable(comp.errorString()));
         delete obj;

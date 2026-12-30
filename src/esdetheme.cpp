@@ -70,6 +70,12 @@ void EsTheme::load(const QString &themeSetting, const QString &esdeHome)
     m_dir.clear();
     m_cache.clear();
     m_docs.clear();
+    m_solidCache.clear();
+    m_aspects.clear();
+    m_offered.clear();
+    m_name.clear();
+    if (!themeSetting.startsWith(QStringLiteral("es-de")))
+        return;
     const Config *cfg = Config::instance();
     const QHash<QString, QString> es = esde::readSettings(esdeHome);
 
@@ -77,16 +83,8 @@ void EsTheme::load(const QString &themeSetting, const QString &esdeHome)
     if (m_name.isEmpty())
         m_name = es.value(QStringLiteral("Theme"), QStringLiteral("linear-es-de"));
 
-    QStringList roots;
-    const QString cfgRoot = cfg->value(QStringLiteral("esde/themes_dir"));
-    if (!cfgRoot.isEmpty())
-        roots << esde::expandHome(cfgRoot);
-    roots << esdeHome + QStringLiteral("/themes");
-    const QString res = qEnvironmentVariable("ESDE_RESOURCES_DIR");
-    if (!res.isEmpty())
-        roots << res + QStringLiteral("/../themes");
-    roots << QStringLiteral("/usr/share/es-de/themes") << QStringLiteral("/usr/local/share/es-de/themes");
-    for (const QString &r : std::as_const(roots)) {
+    const QStringList roots = esde::themeRoots(esdeHome, cfg->value(QStringLiteral("esde/themes_dir")));
+    for (const QString &r : roots) {
         const QString d = QDir::cleanPath(r + u'/' + m_name);
         if (QFileInfo::exists(d + QStringLiteral("/theme.xml"))) {
             m_dir = d;
@@ -101,14 +99,25 @@ void EsTheme::load(const QString &themeSetting, const QString &esdeHome)
 
     // capabilities.xml: what the theme offers
     QStringList variants, schemes, fontSizes, languages;
-    m_aspects.clear();
+    // the text to show for a variant or colour scheme: its English label, else its name
+    const auto offer = [this](const char *key, const QDomElement &e) {
+        const QString name = e.attribute(QStringLiteral("name"));
+        QString label;
+        for (QDomElement l = e.firstChildElement(QStringLiteral("label")); !l.isNull(); l = l.nextSiblingElement(QStringLiteral("label")))
+            if (label.isEmpty() || l.attribute(QStringLiteral("language")) == u"en_US")
+                label = l.text().trimmed();
+        m_offered[QLatin1String(key)] << qMakePair(name, label.isEmpty() ? name : label);
+    };
     const QDomElement caps = doc(m_dir + QStringLiteral("/capabilities.xml")).documentElement();
     for (QDomElement e = caps.firstChildElement(); !e.isNull(); e = e.nextSiblingElement()) {
         const QString t = e.tagName();
-        if (t == u"variant")
+        if (t == u"variant") {
             variants << e.attribute(QStringLiteral("name"));
-        else if (t == u"colorScheme")
+            offer("esde/variant", e);
+        } else if (t == u"colorScheme") {
             schemes << e.attribute(QStringLiteral("name"));
+            offer("esde/color_scheme", e);
+        }
         else if (t == u"fontSize")
             fontSizes << e.text().trimmed();
         else if (t == u"aspectRatio")
@@ -116,6 +125,12 @@ void EsTheme::load(const QString &themeSetting, const QString &esdeHome)
         else if (t == u"language")
             languages << e.text().trimmed();
     }
+    for (const QString &v : std::as_const(fontSizes))
+        m_offered[QStringLiteral("esde/font_size")] << qMakePair(v, v);
+    for (const QString &v : std::as_const(m_aspects))
+        m_offered[QStringLiteral("esde/aspect_ratio")] << qMakePair(v, v);
+    for (const QString &v : std::as_const(languages))
+        m_offered[QStringLiteral("esde/language")] << qMakePair(v, v);
     const auto pick = [&](const char *cfgKey, const char *esKey, const QStringList &offered, const QString &fallback) {
         for (const QString &want : {cfg->value(QLatin1String(cfgKey)), es.value(QLatin1String(esKey))})
             if (!want.isEmpty() && offered.contains(want))

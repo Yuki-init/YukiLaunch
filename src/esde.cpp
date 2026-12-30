@@ -89,6 +89,18 @@ QHash<QString, QString> readSettings(const QString &home)
     return out;
 }
 
+QStringList themeRoots(const QString &home, const QString &extra)
+{
+    QStringList roots;
+    if (!extra.isEmpty())
+        roots << expandHome(extra);
+    roots << home + QStringLiteral("/themes");
+    const QString res = qEnvironmentVariable("ESDE_RESOURCES_DIR");
+    if (!res.isEmpty())
+        roots << res + QStringLiteral("/../themes");
+    return roots << QStringLiteral("/usr/share/es-de/themes") << QStringLiteral("/usr/local/share/es-de/themes");
+}
+
 Paths paths(const QString &homeOverride, const QString &romOverride, const QString &mediaOverride)
 {
     Paths p;

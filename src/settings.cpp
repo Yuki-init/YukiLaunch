@@ -1,0 +1,639 @@
+#include "settings.h"
+#include "config.h"
+#include "esdetheme.h"
+#include "input.h"
+#include "library.h"
+#include "nav.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QQmlEngine>
+#include <QScreen>
+
+using Choices = QList<QPair<QString, QString>>;
+#define S(x) QStringLiteral(x)
+
+// The first menu, in order.
+struct TopPage
+{
+    QString id, label, desc;
+};
+static const QList<TopPage> &topPages()
+{
+    static const QList<TopPage> pages = {
+        {S("appearance"), S("Appearance"), S("Theme, text size, clock and backgrounds.")},
+        {S("esde"), S("ES-DE theme"), S("Options for ES-DE themes: variant, colors, text size and language.")},
+        {S("screens"), S("Screens"), S("One or two screens, and which one YukiLaunch uses.")},
+        {S("controls"), S("Controls"), S("Button labels, which button confirms, and scrolling speed.")},
+        {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
+        {S("emulators"), S("Emulators"), S("The emulator each system starts its games with.")},
+        {S("about"), S("About"), S("Version, files and resetting the settings.")},
+    };
+    return pages;
+}
+
+// --- SettingsModel ---
+
+int SettingsModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : int(m_rows.size());
+}
+
+QVariant SettingsModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_rows.size())
+        return {};
+    const SettingRow &r = m_rows[index.row()];
+    static const QHash<int, QString> kinds = {
+        {SettingRow::Page, S("page")},     {SettingRow::Toggle, S("toggle")}, {SettingRow::Choice, S("choice")},
+        {SettingRow::Folder, S("folder")}, {SettingRow::Option, S("option")}, {SettingRow::Action, S("action")},
+        {SettingRow::Info, S("info")}};
+    switch (role) {
+    case LabelRole: return r.label;
+    case ValueRole: return r.value;
+    case KindRole: return kinds.value(r.kind);
+    case OnRole: return r.on;
+    case ChangedRole: return r.changed;
+    }
+    return {};
+}
+
+QHash<int, QByteArray> SettingsModel::roleNames() const
+{
+    return {{LabelRole, "label"}, {ValueRole, "value"}, {KindRole, "kind"}, {OnRole, "on"}, {ChangedRole, "changed"}};
+}
+
+// The same rows with other values are updated in place, so the list keeps its position.
+void SettingsModel::setRows(const QList<SettingRow> &rows)
+{
+    bool same = rows.size() == m_rows.size();
+    for (qsizetype i = 0; same && i < rows.size(); ++i)
+        same = rows[i].id == m_rows[i].id && rows[i].kind == m_rows[i].kind;
+    if (!same) {
+        beginResetModel();
+        m_rows = rows;
+        endResetModel();
+        return;
+    }
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+        if (rows[i] == m_rows[i])
+            continue;
+        m_rows[i] = rows[i];
+        emit dataChanged(index(int(i)), index(int(i)));
+    }
+}
+
+// --- Settings ---
+
+Settings *Settings::instance()
+{
+    static Settings *s = new Settings;
+    return s;
+}
+
+Settings *Settings::create(QQmlEngine *, QJSEngine *)
+{
+    QJSEngine::setObjectOwnership(instance(), QJSEngine::CppOwnership);
+    return instance();
+}
+
+Settings::Settings() : m_model(new SettingsModel(this))
+{
+    // counts, systems and screens can change while the menu is open
+    connect(Library::instance(), &Library::changed, this, &Settings::refresh);
+    connect(qApp, &QGuiApplication::screenAdded, this, &Settings::refresh);
+    connect(qApp, &QGuiApplication::screenRemoved, this, &Settings::refresh, Qt::QueuedConnection);
+}
+
+// --- rows ---
+
+static SettingRow info(const QString &label, const QString &value, const QString &desc = {})
+{
+    SettingRow r;
+    r.kind = SettingRow::Info;
+    r.id = r.label = label;
+    r.value = value;
+    r.desc = desc;
+    return r;
+}
+
+static SettingRow simple(SettingRow::Kind kind, const QString &id, const QString &label, const QString &desc)
+{
+    SettingRow r;
+    r.kind = kind;
+    r.id = id;
+    r.label = label;
+    r.desc = desc;
+    return r;
+}
+
+static SettingRow toggle(const QString &key, const QString &label, bool fallback, const QString &desc)
+{
+    SettingRow r = simple(SettingRow::Toggle, key, label, desc);
+    r.on = Config::instance()->flag(key, fallback);
+    r.value = r.on ? S("On") : S("Off");
+    r.changed = Config::instance()->isUserSet(key);
+    return r;
+}
+
+static SettingRow choice(const QString &key, const QString &label, const Choices &choices, const QString &fallback,
+                         const QString &desc)
+{
+    SettingRow r = simple(SettingRow::Choice, key, label, desc);
+    r.choices = choices;
+    r.fallback = fallback;
+    const QString v = Config::instance()->value(key, fallback);
+    r.value = v; // a value typed into the file that is not in the list
+    for (const auto &c : choices)
+        if (c.first == v)
+            r.value = c.second;
+    r.changed = Config::instance()->isUserSet(key);
+    return r;
+}
+
+static QString shortPath(const QString &path)
+{
+    const QString home = QDir::homePath();
+    return path == home || path.startsWith(home + u'/') ? u'~' + path.mid(home.size()) : path;
+}
+
+static SettingRow folder(const QString &key, const QString &label, const QString &unset, const QString &desc)
+{
+    SettingRow r = simple(SettingRow::Folder, key, label, desc);
+    const QString v = Config::instance()->value(key);
+    r.value = v.isEmpty() ? unset : shortPath(v);
+    r.fallback = unset;
+    r.changed = Config::instance()->isUserSet(key);
+    return r;
+}
+
+static Choices sameAsEsde()
+{
+    return {{S(""), S("Same as ES-DE")}, {S("true"), S("On")}, {S("false"), S("Off")}};
+}
+
+static Choices themeChoices()
+{
+    Choices c = {{S("default"), S("Yuki (built-in)")}};
+    for (const QString &t : Config::installedThemes())
+        c << qMakePair(t, t);
+    QStringList es;
+    const QString home = esde::paths(Library::instance()->homeSetting(), {}, {}).home;
+    for (const QString &root : esde::themeRoots(home, Config::instance()->value(S("esde/themes_dir"))))
+        for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+            if (QFileInfo::exists(root + u'/' + d + S("/theme.xml")) && !es.contains(d))
+                es << d;
+    if (!es.isEmpty())
+        c << qMakePair(S("es-de"), S("Same as ES-DE"));
+    for (const QString &t : std::as_const(es))
+        c << qMakePair(S("es-de:") + t, S("ES-DE: ") + t);
+    return c;
+}
+
+static Choices screenChoices(const QString &key)
+{
+    Choices c = {{S(""), S("Automatic")}};
+    const QString set = Config::instance()->value(key);
+    bool found = set.isEmpty();
+    for (const QScreen *s : QGuiApplication::screens()) {
+        c << qMakePair(s->name(), S("%1 (%2x%3)").arg(s->name()).arg(s->geometry().width()).arg(s->geometry().height()));
+        found = found || s->name() == set;
+    }
+    if (!found)
+        c << qMakePair(set, set + S(" (not connected)"));
+    return c;
+}
+
+QList<SettingRow> Settings::folderPage(const Frame &f) const
+{
+    QList<SettingRow> rows;
+    const QDir dir(f.dir);
+    SettingRow use = simple(SettingRow::Option, S("use"), S("Use this folder"), f.dir);
+    rows << use;
+    rows << simple(SettingRow::Option, S("default"), S("Use the default"), f.row.fallback);
+    if (!dir.isRoot())
+        rows << simple(SettingRow::Page, S(".."), S("Up one folder"), QFileInfo(f.dir).absolutePath());
+    for (const QString &d : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase))
+        rows << simple(SettingRow::Page, d, d, dir.absoluteFilePath(d));
+    return rows;
+}
+
+QList<SettingRow> Settings::page(const Frame &f) const
+{
+    const Config *cfg = Config::instance();
+    const Library *lib = Library::instance();
+    QList<SettingRow> rows;
+
+    if (f.page.isEmpty()) {
+        for (const TopPage &p : topPages())
+            rows << simple(SettingRow::Page, p.id, p.label, p.desc);
+
+    } else if (f.page == u"choose") {
+        const QString v = cfg->value(f.row.id, f.row.fallback);
+        const System *sys = f.row.id.startsWith(u"emulators/") ? lib->realSystem(f.row.id.section(u'/', 1)) : nullptr;
+        for (const auto &c : f.row.choices) {
+            SettingRow r = simple(SettingRow::Option, c.first, c.second, f.row.desc);
+            r.on = c.first == v;
+            if (sys)
+                for (const esde::Command &cmd : sys->def.commands)
+                    if (cmd.label == c.first && !lib->commandAvailable(*sys, cmd))
+                        r.value = S("not installed");
+            rows << r;
+        }
+
+    } else if (f.page == u"folder") {
+        rows = folderPage(f);
+
+    } else if (f.page == u"confirm-reset") {
+        rows << simple(SettingRow::Option, S("cancel"), S("Keep my settings"), S("Goes back without changing anything."));
+        rows << simple(SettingRow::Option, S("reset"), S("Reset everything"),
+                       S("Every setting goes back to this device's default. Favorites and play history stay."));
+
+    } else if (f.page == u"appearance") {
+        rows << choice(S("general/theme"), S("Theme"), themeChoices(), S("default"),
+                       S("YukiLaunch's own look, or an ES-DE theme. ES-DE themes only show on one screen."));
+        Choices sizes;
+        for (int p = 70; p <= 160; p += 5)
+            sizes << qMakePair(QString::number(p / 100.0), S("%1%").arg(p));
+        SettingRow scale = choice(S("general/scale"), S("Text and layout size"), sizes, S("1"), S("Makes everything larger or smaller."));
+        scale.value = S("%1%").arg(qRound(cfg->scale() * 100));
+        scale.ordered = true;
+        rows << scale;
+        rows << toggle(S("general/clock24"), S("24-hour clock"), true, S("Off shows am and pm."));
+        rows << choice(S("general/backdrop"), S("Game art behind the list"),
+                       {{S(""), S("As the theme sets")}, {S("true"), S("On")}, {S("false"), S("Off")}}, {},
+                       S("Shows the selected game's screenshot, dimmed, in the background. Off uses a little less memory."));
+        rows << folder(S("general/logos"), S("System logos"), S("From the theme"),
+                       S("A folder with a logo for each system, named like snes.svg or snes.png."));
+
+    } else if (f.page == u"esde") {
+        const EsTheme *t = EsTheme::instance();
+        if (t->active()) {
+            rows << info(S("Theme"), t->name(), S("Change it under Appearance."));
+            const auto add = [&](const char *key, const QString &label, const QString &desc) {
+                const QString k = QLatin1String(key);
+                const auto offered = t->offered(k);
+                if (!offered.isEmpty())
+                    rows << choice(k, label, Choices{{QString(), S("Automatic")}} + offered, {}, desc);
+            };
+            add("esde/variant", S("Variant"), S("The theme's layout. Automatic follows ES-DE's setting."));
+            add("esde/color_scheme", S("Color scheme"), S("Automatic follows ES-DE's setting."));
+            add("esde/font_size", S("Text size"), S("Automatic follows ES-DE's setting."));
+            add("esde/aspect_ratio", S("Aspect ratio"), S("Automatic uses the one closest to the screen's shape."));
+            add("esde/language", S("Language"), S("The language of the theme's own text. Automatic follows ES-DE or the system."));
+        } else {
+            rows << info(S("No ES-DE theme in use"), {}, S("Choose one under Appearance, Theme. Its options then show here."));
+        }
+        rows << folder(S("esde/themes_dir"), S("Extra themes folder"), S("None"),
+                       S("Another folder to look for ES-DE themes in, besides ES-DE's own."));
+
+    } else if (f.page == u"screens") {
+        const bool two = QGuiApplication::screens().size() > 1;
+        Choices layouts = {{S("auto"), S("Automatic")}, {S("single"), S("One screen")}};
+        if (two || Nav::instance()->dual() || cfg->value(S("screens/layout")) == u"dual")
+            layouts << qMakePair(S("dual"), S("Two screens"));
+        rows << choice(S("screens/layout"), S("Layout"), layouts, S("auto"),
+                       S("Automatic uses both built-in screens where there are two, and one screen otherwise."));
+        rows << toggle(S("screens/prefer_external"), S("Use a TV or monitor when connected"), true,
+                       S("Off stays on the built-in screen."));
+        rows << choice(S("screens/single"), S("Screen for one-screen layout"), screenChoices(S("screens/single")), {},
+                       S("Automatic uses the TV or monitor if one is connected, else the main screen."));
+        if (two || Nav::instance()->dual()) {
+            rows << choice(S("screens/top"), S("Top screen"), screenChoices(S("screens/top")), {},
+                           S("Shows the art and details in the two-screen layout."));
+            rows << choice(S("screens/bottom"), S("Bottom screen"), screenChoices(S("screens/bottom")), {},
+                           S("Shows the list to touch in the two-screen layout."));
+            rows << toggle(S("screens/swap"), S("Swap top and bottom"), false, S("Use this if the two screens are the wrong way round."));
+        }
+
+    } else if (f.page == u"controls") {
+        rows << toggle(S("input/swap_ab"), S("Swap A and B"), false, S("Moves confirm to the other button."));
+        rows << choice(S("input/confirm"), S("Confirm button"),
+                       {{S("auto"), S("The one labelled A")}, {S("east"), S("Right button")}, {S("south"), S("Bottom button")}},
+                       S("auto"), S("Which button confirms, before Swap A and B."));
+        rows << choice(S("input/labels"), S("Button labels"),
+                       {{S("auto"), S("Automatic")}, {S("nintendo"), S("Nintendo (A right)")}, {S("xbox"), S("Xbox (A bottom)")}},
+                       S("auto"), S("What the button hints show. Change this if they do not match your controller."));
+        SettingRow speed = choice(S("input/repeat"), S("Scrolling speed"),
+                                  {{S("slow"), S("Slow")}, {S("normal"), S("Normal")}, {S("fast"), S("Fast")}}, S("normal"),
+                                  S("How fast lists move while a direction is held."));
+        speed.ordered = true;
+        rows << speed;
+
+    } else if (f.page == u"library") {
+        rows << folder(S("library/rom_dir"), S("Games folder"), S("Same as ES-DE"),
+                       S("Has one folder per system, such as snes. Now: ") + shortPath(lib->romDirectory()));
+        rows << folder(S("library/media_dir"), S("Artwork folder"), S("Same as ES-DE"),
+                       S("Covers and screenshots, as ES-DE's scraper saves them. Now: ") + shortPath(lib->mediaDirectory()));
+        rows << folder(S("esde/home"), S("ES-DE data folder"), S("Automatic"),
+                       S("Has ES-DE's settings and game lists. YukiLaunch only reads it. Now: ") + shortPath(lib->esdeHome()));
+        rows << choice(S("library/favorites_first"), S("Favorites first"), sameAsEsde(), {}, S("Lists favorites above a system's other games."));
+        rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games marked hidden in ES-DE."));
+        rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));
+        rows << toggle(S("library/show_recent"), S("Recently played list"), true, S("Shows the games you played last, next to the systems."));
+        SettingRow count = choice(S("library/recent_count"), S("Recently played: how many"),
+                                  {{S("10"), S("10")}, {S("25"), S("25")}, {S("50"), S("50")}, {S("100"), S("100")}}, S("50"),
+                                  S("The most games the recently played list shows."));
+        count.ordered = true;
+        rows << count;
+        rows << simple(SettingRow::Action, S("reload"), S("Reload games"), S("Looks for new and removed games."));
+
+    } else if (f.page == u"emulators") {
+        for (const System &s : lib->realSystems()) {
+            if (s.def.commands.size() < 2)
+                continue;
+            QString automatic = s.def.commands.first().label;
+            for (const esde::Command &c : s.def.commands)
+                if (c.label == s.altLabel)
+                    automatic = c.label;
+            Choices c = {{QString(), S("Automatic: ") + automatic}};
+            for (const esde::Command &cmd : s.def.commands)
+                c << qMakePair(cmd.label, cmd.label);
+            SettingRow r = choice(S("emulators/") + s.def.name, s.def.fullName, c, {},
+                                  S("Automatic follows ES-DE. A game with its own emulator set in ES-DE keeps it."));
+            if (!r.changed || cfg->value(r.id).isEmpty())
+                r.value = automatic;
+            r.listOnly = true;
+            rows << r;
+        }
+        if (rows.isEmpty())
+            rows << info(S("Nothing to choose"), {}, S("None of the systems with games offers more than one emulator."));
+
+    } else if (f.page == u"about") {
+        rows << info(S("YukiLaunch"), S(YUKI_VERSION), S("A game launcher for TekNix handhelds."));
+        rows << info(S("Library"), S("%1 games, %2 systems").arg(lib->gameCount()).arg(lib->realSystems().size()), shortPath(lib->romDirectory()));
+        rows << info(S("Controller"), Input::instance()->gamepad() ? S("Connected") : S("None"));
+        rows << info(S("Settings file"), {}, shortPath(Config::userFile()));
+        rows << simple(SettingRow::Page, S("confirm-reset"), S("Reset all settings"), S("Back to this device's defaults. Asks first."));
+    }
+    return rows;
+}
+
+// --- state ---
+
+const SettingRow *Settings::current() const
+{
+    return m_index >= 0 && m_index < m_model->rows().size() ? &m_model->rows()[m_index] : nullptr;
+}
+
+QString Settings::title() const
+{
+    if (m_stack.isEmpty())
+        return {};
+    const Frame &f = m_stack.last();
+    if (f.page == u"choose")
+        return f.row.label;
+    if (f.page == u"folder")
+        return shortPath(f.dir);
+    if (f.page == u"confirm-reset")
+        return S("Reset all settings?");
+    for (const TopPage &p : topPages())
+        if (p.id == f.page)
+            return p.label;
+    return S("Settings");
+}
+
+QString Settings::label() const
+{
+    const SettingRow *r = current();
+    return r ? r->label : QString();
+}
+
+QString Settings::description() const
+{
+    const SettingRow *r = current();
+    return r ? r->desc : QString();
+}
+
+QString Settings::acceptHint() const
+{
+    const SettingRow *r = current();
+    if (!r || r->kind == SettingRow::Info)
+        return {};
+    switch (r->kind) {
+    case SettingRow::Toggle: return r->on ? S("Turn off") : S("Turn on");
+    case SettingRow::Choice:
+    case SettingRow::Folder: return S("Change");
+    case SettingRow::Page: return S("Open");
+    default: return S("Select");
+    }
+}
+
+bool Settings::resettable() const
+{
+    const SettingRow *r = current();
+    return r && r->changed;
+}
+
+void Settings::refresh()
+{
+    if (m_stack.isEmpty())
+        return;
+    m_model->setRows(page(m_stack.last()));
+    m_index = std::clamp(m_index, 0, std::max(0, int(m_model->rows().size()) - 1));
+    emit indexChanged(); // also when it is the same: a model reset loses the view's current item
+    emit changed();
+}
+
+void Settings::setIndex(int i)
+{
+    i = std::clamp(i, 0, std::max(0, int(m_model->rows().size()) - 1));
+    if (i == m_index)
+        return;
+    m_index = i;
+    emit indexChanged();
+    emit changed();
+}
+
+void Settings::push(const Frame &f)
+{
+    if (!m_stack.isEmpty())
+        m_stack.last().index = m_index;
+    m_stack << f;
+    m_index = f.index;
+    refresh();
+}
+
+void Settings::open(const QString &page)
+{
+    const bool was = isOpen();
+    m_stack = {Frame{}};
+    m_index = 0;
+    for (int i = 0; i < topPages().size(); ++i) {
+        if (topPages()[i].id == page) {
+            m_stack.last().index = i;
+            m_stack << Frame{page, {}, {}, 0};
+        }
+    }
+    refresh();
+    if (!was)
+        emit openChanged();
+}
+
+void Settings::close()
+{
+    if (!isOpen())
+        return;
+    m_stack.clear();
+    emit openChanged();
+}
+
+void Settings::back()
+{
+    if (m_stack.size() <= 1)
+        return close();
+    m_stack.removeLast();
+    m_index = m_stack.last().index;
+    refresh();
+}
+
+// --- input ---
+
+void Settings::set(const QString &key, const QString &value)
+{
+    if (!Config::instance()->setUserValue(key, value))
+        Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
+    refresh();
+}
+
+void Settings::step(int dir)
+{
+    const SettingRow *r = current();
+    if (!r)
+        return;
+    if (r->kind == SettingRow::Toggle)
+        return set(r->id, r->on ? S("false") : S("true"));
+    if (r->kind != SettingRow::Choice || r->choices.isEmpty())
+        return;
+    if (r->listOnly)
+        return activate(m_index);
+    const QString v = Config::instance()->value(r->id, r->fallback);
+    const int n = int(r->choices.size());
+    int i = -1;
+    for (int c = 0; c < n; ++c)
+        if (r->choices[c].first == v)
+            i = c;
+    if (i < 0 && r->ordered) { // a number typed into the file: start from the nearest
+        const double want = v.toDouble();
+        double best = 1e9;
+        for (int c = 0; c < n; ++c)
+            if (const double d = std::abs(r->choices[c].first.toDouble() - want); d < best) {
+                best = d;
+                i = c;
+            }
+    }
+    const int next = r->ordered ? std::clamp(i + dir, 0, n - 1) : i < 0 ? 0 : (i + dir + n) % n;
+    if (next != i)
+        set(r->id, r->choices[next].first);
+}
+
+void Settings::activate(int index)
+{
+    if (!isOpen() || index < 0 || index >= m_model->rows().size())
+        return;
+    setIndex(index);
+    const SettingRow r = m_model->rows()[index]; // a copy: the rows change below
+    const Frame f = m_stack.last();
+
+    if (f.page == u"choose") {
+        back();
+        return set(f.row.id, r.id);
+    }
+    if (f.page == u"folder") {
+        if (r.kind == SettingRow::Page) { // the browser moves; back still returns to the setting
+            m_stack.last().dir = QDir::cleanPath(r.desc);
+            const QString from = r.id == u".." ? QFileInfo(f.dir).fileName() : QString();
+            m_index = 0;
+            refresh();
+            for (int i = 0; i < m_model->rows().size(); ++i) // going up: on the folder it came from
+                if (!from.isEmpty() && m_model->rows()[i].kind == SettingRow::Page && m_model->rows()[i].id == from)
+                    setIndex(i);
+            return;
+        }
+        back();
+        return set(f.row.id, r.id == u"use" ? f.dir : QString());
+    }
+    if (f.page == u"confirm-reset") {
+        back();
+        if (r.id == u"reset") {
+            const bool ok = Config::instance()->resetAll();
+            refresh();
+            Nav::instance()->showToast(ok ? S("Settings reset") : S("Couldn't save to %1").arg(shortPath(Config::userFile())));
+        }
+        return;
+    }
+
+    switch (r.kind) {
+    case SettingRow::Page:
+        push(Frame{r.id, {}, {}, 0});
+        break;
+    case SettingRow::Toggle:
+        step(1);
+        break;
+    case SettingRow::Choice: {
+        const QString v = Config::instance()->value(r.id, r.fallback);
+        int at = 0;
+        for (int i = 0; i < r.choices.size(); ++i)
+            if (r.choices[i].first == v)
+                at = i;
+        push(Frame{S("choose"), r, {}, at});
+        break;
+    }
+    case SettingRow::Folder: {
+        QString dir = Config::instance()->value(r.id);
+        if (dir.isEmpty()) {
+            const Library *lib = Library::instance();
+            dir = r.id == u"library/rom_dir" ? lib->romDirectory() : r.id == u"library/media_dir" ? lib->mediaDirectory()
+                : r.id == u"esde/home" ? lib->esdeHome() : QDir::homePath();
+        }
+        dir = esde::expandHome(dir);
+        push(Frame{S("folder"), r, QFileInfo(dir).isDir() ? QDir::cleanPath(dir) : QDir::homePath(), 0});
+        break;
+    }
+    case SettingRow::Action:
+        if (r.id == u"reload") {
+            Nav::instance()->showToast(S("Reloading games…"));
+            Library::instance()->reload();
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+void Settings::action(const QString &a)
+{
+    const int n = int(m_model->rows().size());
+    if (a == u"up")
+        setIndex(m_index > 0 ? m_index - 1 : n - 1);
+    else if (a == u"down")
+        setIndex(m_index < n - 1 ? m_index + 1 : 0);
+    else if (a == u"pageUp")
+        setIndex(m_index - std::max(1, m_pageSize));
+    else if (a == u"pageDown")
+        setIndex(m_index + std::max(1, m_pageSize));
+    else if (a == u"left" || a == u"right")
+        step(a == u"left" ? -1 : 1);
+    else if (a == u"accept")
+        activate(m_index);
+    else if (a == u"back")
+        back();
+    else if (a == u"menu")
+        close();
+    else if (a == u"favorite") {
+        if (const SettingRow *r = current(); r && r->changed) {
+            if (!Config::instance()->resetUserValue(QString(r->id)))
+                Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
+            refresh();
+        }
+    } else if ((a == u"prevSystem" || a == u"nextSystem") && m_stack.size() == 2) { // the next page, without going back
+        for (int i = 0; i < topPages().size(); ++i) {
+            if (topPages()[i].id == m_stack.last().page) {
+                const int count = int(topPages().size());
+                open(topPages()[(i + (a == u"nextSystem" ? 1 : count - 1)) % count].id);
+                break;
+            }
+        }
+    }
+}

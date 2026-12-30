@@ -23,20 +23,38 @@ Config *Config::create(QQmlEngine *, QJSEngine *)
     return instance();
 }
 
-void Config::loadIni(const QString &file)
+QString Config::userFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/yukilaunch/config.ini");
+}
+
+// QSettings reads and writes the keys of a [general] section without a section name.
+static QString iniKey(const QString &key)
+{
+    return key.startsWith(QStringLiteral("general/")) ? key.mid(8) : key;
+}
+
+void Config::loadIni(const QString &file, QHash<QString, QString> *into)
 {
     if (!QFileInfo::exists(file))
         return;
     QSettings s(file, QSettings::IniFormat);
-    for (const QString &k : s.allKeys())
-        m_values.insert(k, s.value(k).toString());
+    for (const QString &k : s.allKeys()) {
+        const QVariant v = s.value(k);
+        // an unquoted value with commas arrives as a list
+        const QString text = v.typeId() == QMetaType::QStringList ? v.toStringList().join(u',') : v.toString();
+        into->insert(k.contains(u'/') ? k : QStringLiteral("general/") + k, text);
+    }
 }
 
 void Config::load(const QStringList &overrides)
 {
-    loadIni(QStringLiteral("/etc/yukilaunch/config.ini"));
-    loadIni(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-            + QStringLiteral("/yukilaunch/config.ini"));
+    loadIni(QStringLiteral("/etc/yukilaunch/config.ini"), &m_base);
+    QHash<QString, QString> user;
+    loadIni(userFile(), &user);
+    m_values = m_base;
+    m_values.insert(user);
+    m_user = QSet<QString>(user.keyBegin(), user.keyEnd());
     for (const QString &o : overrides) {
         const qsizetype eq = o.indexOf(u'=');
         if (eq > 0)
@@ -45,15 +63,50 @@ void Config::load(const QStringList &overrides)
     loadTheme();
 }
 
-void Config::setUserValue(const QString &key, const QString &value)
+void Config::applied(const QString &key)
 {
-    const QString file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-                         + QStringLiteral("/yukilaunch/config.ini");
-    QDir().mkpath(QFileInfo(file).absolutePath());
-    QSettings s(file, QSettings::IniFormat);
-    s.setValue(key, value);
+    if (key.isEmpty() || key == u"general/theme" || key == u"general/backdrop") {
+        loadTheme();
+        emit themeChanged();
+    }
+    emit valueChanged(key);
+}
+
+bool Config::setUserValue(const QString &key, const QString &value)
+{
+    QDir().mkpath(QFileInfo(userFile()).absolutePath());
+    QSettings s(userFile(), QSettings::IniFormat);
+    s.setValue(iniKey(key), value);
     s.sync();
     m_values.insert(key, value);
+    m_user.insert(key);
+    applied(key);
+    return s.status() == QSettings::NoError;
+}
+
+bool Config::resetUserValue(const QString &key)
+{
+    QSettings s(userFile(), QSettings::IniFormat);
+    s.remove(iniKey(key));
+    s.sync();
+    if (m_base.contains(key))
+        m_values.insert(key, m_base.value(key));
+    else
+        m_values.remove(key);
+    m_user.remove(key);
+    applied(key);
+    return s.status() == QSettings::NoError;
+}
+
+bool Config::resetAll()
+{
+    QSettings s(userFile(), QSettings::IniFormat);
+    s.clear();
+    s.sync();
+    m_values = m_base;
+    m_user.clear();
+    applied({});
+    return s.status() == QSettings::NoError;
 }
 
 QString Config::value(const QString &key, const QString &fallback) const
@@ -85,8 +138,25 @@ static QVariantMap readJson(const QString &file)
     return QJsonDocument::fromJson(f.readAll()).object().toVariantMap();
 }
 
+static QStringList themeRoots()
+{
+    return {QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/themes/"),
+            QStringLiteral("/usr/share/yukilaunch/themes/")};
+}
+
+QStringList Config::installedThemes()
+{
+    QStringList out;
+    for (const QString &root : themeRoots())
+        for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
+            if (QFileInfo::exists(root + d + QStringLiteral("/theme.json")) && !out.contains(d))
+                out << d;
+    return out;
+}
+
 void Config::loadTheme()
 {
+    m_iconCache.clear();
     m_theme = readJson(kBuiltin + QStringLiteral("theme/theme.json"));
     m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("default"));
     m_themeDir.clear();
@@ -94,8 +164,8 @@ void Config::loadTheme()
         QStringList dirs;
         if (QDir::isAbsolutePath(m_themeName))
             dirs << m_themeName;
-        dirs << QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/themes/") + m_themeName
-             << QStringLiteral("/usr/share/yukilaunch/themes/") + m_themeName;
+        for (const QString &root : themeRoots())
+            dirs << root + m_themeName;
         for (const QString &d : dirs) {
             if (QFileInfo::exists(d + QStringLiteral("/theme.json"))) {
                 m_themeDir = d;
@@ -120,6 +190,9 @@ void Config::loadTheme()
             }
         }
     }
+    // general/backdrop: the user's choice over the theme's
+    m_theme.insert(QStringLiteral("backdrop"), flag(QStringLiteral("general/backdrop"),
+                                                    m_theme.value(QStringLiteral("backdrop")).toBool()));
 }
 
 QUrl Config::asset(const QString &relative) const

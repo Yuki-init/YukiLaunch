@@ -112,7 +112,7 @@ Window {
     }
 
     StateOverlay {}
-    Toast {}
     MenuOverlay {}
+    Toast {}
     LaunchOverlay {}
 }

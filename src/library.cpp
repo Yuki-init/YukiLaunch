@@ -1,4 +1,5 @@
 #include "library.h"
+#include "config.h"
 
 #include <QCollator>
 #include <QDir>
@@ -63,10 +64,15 @@ static QString stemOf(const QString &relative)
     return relative.left(slash + 1) + (dot > 0 ? file.left(dot) : file);
 }
 
-static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride)
+// show hidden and favourites first: YukiLaunch's settings over ES-DE's, which apply when these are empty
+static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride, QString showHidden, QString favoritesFirst)
 {
     ScanResult r;
     r.paths = esde::paths(homeOverride, romOverride, mediaOverride);
+    if (!showHidden.isEmpty())
+        r.paths.showHidden = showHidden == u"true";
+    if (!favoritesFirst.isEmpty())
+        r.paths.favoritesFirst = favoritesFirst == u"true";
     r.rules = esde::loadFindRules(r.paths.home);
     const QList<esde::SystemDef> defs = esde::loadSystems(r.paths.home, nullptr);
 
@@ -155,6 +161,29 @@ Library *Library::create(QQmlEngine *, QJSEngine *)
 Library::Library()
 {
     loadState();
+    connect(Config::instance(), &Config::valueChanged, this, &Library::settingChanged);
+}
+
+QString Library::homeSetting() const
+{
+    return m_homeOverride.isEmpty() ? Config::instance()->value(QStringLiteral("esde/home")) : m_homeOverride;
+}
+
+void Library::settingChanged(const QString &key)
+{
+    if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count") {
+        rebuild();
+        return;
+    }
+    // a folder picked in the settings wins over the command line's
+    if (key == u"library/rom_dir")
+        m_romOverride.clear();
+    else if (key == u"library/media_dir")
+        m_mediaOverride.clear();
+    else if (key == u"esde/home")
+        m_homeOverride.clear();
+    if (key.isEmpty() || key == u"esde/home" || key.startsWith(QStringLiteral("library/")))
+        reload();
 }
 
 void Library::setOverrides(const QString &home, const QString &romDir, const QString &mediaDir)
@@ -185,7 +214,12 @@ void Library::reload()
             }
         });
     }
-    m_watcher->setFuture(QtConcurrent::run(scan, m_homeOverride, m_romOverride, m_mediaOverride));
+    const Config *cfg = Config::instance();
+    m_watcher->setFuture(QtConcurrent::run(
+        scan, homeSetting(),
+        m_romOverride.isEmpty() ? cfg->value(QStringLiteral("library/rom_dir")) : m_romOverride,
+        m_mediaOverride.isEmpty() ? cfg->value(QStringLiteral("library/media_dir")) : m_mediaOverride,
+        cfg->value(QStringLiteral("library/show_hidden")), cfg->value(QStringLiteral("library/favorites_first"))));
 }
 
 void Library::apply(ScanResult &&r)
@@ -236,8 +270,14 @@ void Library::rebuild()
     }
     std::sort(favs.begin(), favs.end(), byName);
     std::sort(recent.begin(), recent.end(), [&](int a, int b) { return m_games[a].lastPlayed > m_games[b].lastPlayed; });
-    if (recent.size() > 50)
-        recent.resize(50);
+    const Config *cfg = Config::instance();
+    const int most = std::max(1, cfg->value(QStringLiteral("library/recent_count"), QStringLiteral("50")).toInt());
+    if (recent.size() > most)
+        recent.resize(most);
+    if (!cfg->flag(QStringLiteral("library/show_favorites"), true))
+        favs.clear();
+    if (!cfg->flag(QStringLiteral("library/show_recent"), true))
+        recent.clear();
 
     m_systems.clear();
     if (!favs.isEmpty()) {
@@ -313,9 +353,9 @@ bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
         *error = QStringLiteral("No launch command for %1").arg(g.system);
         return false;
     }
-    // ES-DE's choice: the game's alternative emulator, else the system's, else the first command.
+    // The game's alternative emulator, else the system's (YukiLaunch's setting, then ES-DE's), else the first command.
     QString cmd = s->def.commands.first().command;
-    for (const QString &label : {g.altEmulator, s->altLabel}) {
+    for (const QString &label : {g.altEmulator, Config::instance()->value(QStringLiteral("emulators/") + g.system), s->altLabel}) {
         if (label.isEmpty())
             continue;
         const auto it = std::find_if(s->def.commands.begin(), s->def.commands.end(),
@@ -326,6 +366,14 @@ bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
         }
     }
     return esde::buildCommand(cmd, g.path, m_paths.romDir, m_rules, out, error);
+}
+
+bool Library::commandAvailable(const System &s, const esde::Command &c) const
+{
+    esde::LaunchSpec spec;
+    QString error;
+    const QString rom = s.games.isEmpty() ? s.dir + QStringLiteral("/game") : m_games[s.games.first()].path;
+    return esde::buildCommand(c.command, rom, m_paths.romDir, m_rules, &spec, &error);
 }
 
 static QString stateFile()

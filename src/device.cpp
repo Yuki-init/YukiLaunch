@@ -35,6 +35,10 @@ Device::Device()
     }
     connect(&m_timer, &QTimer::timeout, this, &Device::update);
     m_timer.start(5000);
+    connect(Config::instance(), &Config::valueChanged, this, [this](const QString &key) {
+        if (key.isEmpty() || key == u"general/clock24")
+            update();
+    });
     update();
 }
 

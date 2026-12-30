@@ -1,8 +1,10 @@
 #pragma once
 // Settings: /etc/yukilaunch/config.ini (the board's defaults), then ~/.config/yukilaunch/config.ini (the user's),
 // then --set section/key=value on the command line. Also the theme: theme.json, assets and QML overrides.
+// The settings menu (settings.*) writes the user's file; valueChanged tells the rest to apply the new value at once.
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QUrl>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
@@ -15,9 +17,8 @@ class Config : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    Q_PROPERTY(qreal scale READ scale CONSTANT)
-    Q_PROPERTY(QVariantMap theme READ theme CONSTANT)
-    Q_PROPERTY(QString themeName READ themeName CONSTANT)
+    Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
+    Q_PROPERTY(QString themeName READ themeName NOTIFY themeChanged)
 
 public:
     static Config *instance();
@@ -28,7 +29,15 @@ public:
     QString value(const QString &key, const QString &fallback = {}) const;
     bool flag(const QString &key, bool fallback) const;
     // A setting the user changed in YukiLaunch: saved to ~/.config/yukilaunch/config.ini and used at once.
-    void setUserValue(const QString &key, const QString &value);
+    // False if the file could not be written (the value still applies until YukiLaunch quits).
+    bool setUserValue(const QString &key, const QString &value);
+    bool isUserSet(const QString &key) const { return m_user.contains(key); }
+    // Back to the board's default (/etc) or the built-in one.
+    bool resetUserValue(const QString &key);
+    bool resetAll();
+    static QString userFile();
+    // Installed YukiLaunch themes: folders with a theme.json.
+    static QStringList installedThemes();
 
     qreal scale() const;
     QVariantMap theme() const { return m_theme; }
@@ -44,12 +53,19 @@ public:
     // A QML file the theme overrides (Single.qml, Top.qml, Bottom.qml), or an empty URL.
     QUrl themeQml(const QString &file) const;
 
+signals:
+    void themeChanged();
+    void valueChanged(const QString &key); // an empty key: every setting may have changed
+
 private:
     Config() = default;
-    void loadIni(const QString &file);
+    void loadIni(const QString &file, QHash<QString, QString> *into);
+    void applied(const QString &key);
     void loadTheme();
 
-    QHash<QString, QString> m_values;
+    QHash<QString, QString> m_values; // what applies now
+    QHash<QString, QString> m_base;   // the board's defaults
+    QSet<QString> m_user;             // keys set in the user's file
     QVariantMap m_theme;
     QString m_themeName;
     QString m_themeDir; // empty for the built-in theme

@@ -83,4 +83,30 @@ Window {
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
+    Rectangle { // settings below: what the selected one does
+        anchors.fill: parent
+        color: Theme.bg
+        visible: Settings.open
+        Column {
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            spacing: Units.px(3)
+            YText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: Settings.label
+                size: 6.5
+                font.bold: true
+            }
+            YText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: Settings.description
+                size: 4.4
+                muted: true
+            }
+        }
+    }
 }

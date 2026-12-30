@@ -50,6 +50,9 @@ private:
     QString m_held;      // the direction being repeated
     QElapsedTimer m_heldFor;
     qint64 m_nextRepeat = 0;
+    int m_repeatDelay = 380; // ms before a held direction repeats (input/repeat)
+    int m_repeatEvery = 70;
+    int m_repeatFast = 35;   // after two seconds held
     int m_pads = 0;
     bool m_confirmEast = false;
     bool m_nintendo = false;

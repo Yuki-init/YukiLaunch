@@ -34,6 +34,7 @@ set(YUKI_QML
     qml/GameList.qml
     qml/GameDetails.qml
     qml/MenuOverlay.qml
+    qml/SettingsPage.qml
     qml/Toast.qml
     qml/LaunchOverlay.qml
     qml/StateOverlay.qml
@@ -68,6 +69,7 @@ qt_add_qml_module(yukilaunch
         src/esde.h src/esde.cpp
         src/library.h src/library.cpp
         src/nav.h src/nav.cpp
+        src/settings.h src/settings.cpp
         src/launcher.h src/launcher.cpp
         src/input.h src/input.cpp
         src/device.h src/device.cpp

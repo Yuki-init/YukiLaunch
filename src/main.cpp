@@ -8,6 +8,7 @@
 #include "tintprovider.h"
 #include "library.h"
 #include "nav.h"
+#include "settings.h"
 #include "windows.h"
 
 #include <QCommandLineParser>
@@ -41,7 +42,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption mediaOpt(QStringLiteral("media-dir"), QStringLiteral("Media folder, over ES-DE's MediaDirectory setting."), QStringLiteral("dir"));
     const QCommandLineOption setOpt(QStringLiteral("set"), QStringLiteral("A setting, as in config.ini: section/key=value. Repeatable."), QStringLiteral("key=value"));
     const QCommandLineOption dryOpt(QStringLiteral("dry-run"), QStringLiteral("Print launch commands instead of running them."));
-    const QCommandLineOption viewOpt(QStringLiteral("view"), QStringLiteral("Start in this view: systems or games."), QStringLiteral("view"));
+    const QCommandLineOption viewOpt(QStringLiteral("view"), QStringLiteral("Start in this view: systems, games, settings, or settings:<page> (appearance, controls, ...)."), QStringLiteral("view"));
     const QCommandLineOption systemOpt(QStringLiteral("system"), QStringLiteral("Start on this system (ES-DE name, e.g. snes)."), QStringLiteral("name"));
     const QCommandLineOption gameOpt(QStringLiteral("game"), QStringLiteral("Start on this game (index in the list)."), QStringLiteral("n"));
     const QCommandLineOption shotOpt(QStringLiteral("screenshot"), QStringLiteral("Save each window to DIR/<prefix><role>.png once loaded, then quit."), QStringLiteral("dir"));
@@ -53,9 +54,15 @@ int main(int argc, char *argv[])
     Config::instance()->load(p.values(setOpt));
     Library *lib = Library::instance();
     lib->setOverrides(p.value(homeOpt), p.value(romOpt), p.value(mediaOpt));
-    const QString themeSetting = Config::instance()->value(QStringLiteral("general/theme"), QStringLiteral("default"));
-    if (themeSetting.startsWith(QStringLiteral("es-de")))
-        EsTheme::instance()->load(themeSetting, esde::paths(p.value(homeOpt), {}, {}).home);
+    const auto loadEsTheme = [lib] {
+        EsTheme::instance()->load(Config::instance()->value(QStringLiteral("general/theme"), QStringLiteral("default")),
+                                  esde::paths(lib->homeSetting(), {}, {}).home);
+    };
+    loadEsTheme();
+    QObject::connect(Config::instance(), &Config::valueChanged, &app, [loadEsTheme](const QString &key) {
+        if (key.isEmpty() || key == u"general/theme" || key.startsWith(QStringLiteral("esde/")))
+            loadEsTheme();
+    });
     Nav *nav = Nav::instance();
     Launcher::instance()->setDryRun(p.isSet(dryOpt));
     Device::instance();
@@ -88,9 +95,13 @@ int main(int argc, char *argv[])
             delay += 60;
             QTimer::singleShot(delay, nav, [nav, a] {
                 nav->action(a.trimmed());
-                QTextStream(stdout) << "after " << a.trimmed() << ": view=" << nav->view()
+                QTextStream out(stdout);
+                out << "after " << a.trimmed() << ": view=" << nav->view()
                                     << " system=" << nav->system().value(QStringLiteral("name")).toString()
-                                    << " game=" << nav->game().value(QStringLiteral("name")).toString() << Qt::endl;
+                                    << " game=" << nav->game().value(QStringLiteral("name")).toString();
+                if (Settings::instance()->isOpen())
+                    out << " settings=" << Settings::instance()->title() << " > " << Settings::instance()->label();
+                out << Qt::endl;
             });
         }
         if (p.isSet(shotOpt)) {

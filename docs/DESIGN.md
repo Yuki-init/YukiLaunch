@@ -39,7 +39,7 @@ panel scales to itself, and a dock rebuilds the window at the monitor's size.
 - **single:** the external screen if one is plugged in (`screens/prefer_external`, default true), else the primary
   screen. `screens/single` names an output.
 - **dual:** `Top.qml` goes on `screens/top` and `Bottom.qml` on `screens/bottom` (output names; default: the first
-  two built-in screens). The menu's "Swap screens" and `screens/swap` flip them.
+  two built-in screens). The menu's "Swap screens" flips them and saves it (`screens/swap`).
 
 When screens are plugged in or removed, the windows are rebuilt about 0.8 s later, or after the game if one is running.
 
@@ -73,7 +73,7 @@ or quotes need no escaping. Supported variables:
 - `%STARTDIR%=` (with `%EMUDIR%`, `%GAMEDIR%` or `%GAMEENTRYDIR%`)
 
 ES-DE-only switches (`%RUNINBACKGROUND%`, `%HIDEWINDOW%`, `%INJECT%`, ...) are dropped. The command is the game's
-alternative emulator if set, then the system's, then the first one listed.
+alternative emulator if set, then the system's (YukiLaunch's `[emulators]` setting, then ES-DE's), then the first one listed.
 
 ES-DE's files are never written. Favourites changed in YukiLaunch and play history go to
 `~/.local/share/yukilaunch/state.json`, on top of ES-DE's flags. The last launch's output is in `launch.log` next to it.
@@ -123,7 +123,15 @@ ES-DE themes are only used in the single-screen layout: a dual-screen device kee
 
 ## Settings
 
+Everything here can be changed in the settings menu (Start > Settings). It saves to the user's file and applies at once.
+Themes, sizes and screens rebuild the windows, folders rescan the games. X (F on a keyboard) puts one setting back to
+its default, and About > Reset all settings clears the user's file.
+
 `/etc/yukilaunch/config.ini` (the board's defaults), then `~/.config/yukilaunch/config.ini`, then `--set section/key=value`.
+
+`src/settings.cpp` builds the pages: a new setting is one more row in `Settings::page()`, plus whatever reacts to
+`Config::valueChanged`. The page is part of `MenuOverlay.qml`, so themes with their own `Single.qml` get it too.
+`tests/settings.sh` drives the menu and checks what is saved and applied.
 
 ```ini
 [general]
@@ -131,6 +139,7 @@ theme=default
 scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true
 logos=             ; folder of <system>.svg|png
+backdrop=          ; game art behind the list: true | false; empty: the theme's choice
 
 [screens]
 layout=auto        ; auto | single | dual
@@ -143,9 +152,23 @@ prefer_external=true
 [input]
 labels=auto        ; auto (SDL's) | nintendo (A on the right) | xbox: for pads SDL does not know
 confirm=auto       ; auto (the button labelled A) | south | east
+repeat=normal      ; scrolling speed while a direction is held: slow | normal | fast
 swap_ab=false      ; confirm on the other button: the menu's "Swap A and B" (saved in the user's config.ini)
 
+[library]
+rom_dir=           ; empty, for these four: ES-DE's setting
+media_dir=
+favorites_first=   ; true | false
+show_hidden=       ; true | false
+show_favorites=true
+show_recent=true
+recent_count=50
+
+[emulators]
+; <system>=<label of a command in es_systems.xml>, over ES-DE's choice for the system; a game's own still wins
+
 [esde]
+home=              ; ES-DE's data folder; empty: $ESDE_APPDATA_DIR, then ~/ES-DE
 themes_dir=        ; extra folder of ES-DE themes
 variant=           ; theme variant, colour scheme, font size, aspect ratio, language
 color_scheme=      ; empty: ES-DE's own settings, then the theme's first
@@ -162,6 +185,7 @@ language=
 | `src/esde.*` | ES-DE files: systems, find rules, settings, gamelists, launch commands |
 | `src/library.*` | scanning (worker thread), media matching, collections, state.json |
 | `src/nav.*` | view state, input actions, menu, system and game models |
+| `src/settings.*` | the settings menu: pages, rows, folder browser |
 | `src/launcher.*` | runs the emulator, hides the windows while it runs |
 | `src/input.*` | keyboard and SDL3 gamepads, key repeat, button labels |
 | `src/windows.*` | screen layout, windows, docking, screenshots |

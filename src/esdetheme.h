@@ -39,13 +39,15 @@ public:
     static EsTheme *instance();
     static EsTheme *create(QQmlEngine *, QJSEngine *);
 
-    // themeSetting: "es-de" (the theme ES-DE is set to use) or "es-de:<theme folder name>"
+    // themeSetting: "es-de" (the theme ES-DE is set to use) or "es-de:<theme folder name>"; anything else unloads it
     void load(const QString &themeSetting, const QString &esdeHome);
     bool active() const { return !m_dir.isEmpty(); }
     QString name() const { return m_name; }
     QString variant() const { return m_variant; }
     QString colorScheme() const { return m_colorScheme; }
     QString dir() const { return m_dir; }
+    // What the theme's capabilities.xml offers for a setting (esde/variant, ...): value and text to show.
+    QList<QPair<QString, QString>> offered(const QString &key) const { return m_offered.value(key); }
 
     const QList<EsThemeElement> &elements(const QString &view, const QString &system, qreal aspect);
     // One element's properties for another system: carousel items show each system's own art.
@@ -85,6 +87,7 @@ private:
     QString m_dir, m_name;
     QString m_variant, m_colorScheme, m_fontSize, m_language, m_aspectSetting;
     QStringList m_aspects;
+    QHash<QString, QList<QPair<QString, QString>>> m_offered;
     QHash<QString, QDomDocument> m_docs;
     QHash<QString, Parsed> m_cache;           // system|aspect
     QHash<QString, QVariantMap> m_solidCache; // image file -> {solid: true, color} or {}

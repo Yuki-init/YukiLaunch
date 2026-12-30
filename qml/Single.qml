@@ -37,7 +37,7 @@ Window {
         Behavior on opacity { NumberAnimation { duration: 140 } }
     }
     StateOverlay {}
-    Toast {}
     MenuOverlay {}
+    Toast {}
     LaunchOverlay {}
 }

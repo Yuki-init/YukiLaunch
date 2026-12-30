@@ -1,0 +1,73 @@
+#!/bin/bash
+# Drives the settings menu headless with --actions and checks what it saves and applies. Exit 1 if a check fails.
+# Nothing outside a temporary folder is written.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+bin=${YUKI_BIN:-$here/../build/yukilaunch}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp -r "$here/fixtures/ES-DE" "$tmp/ES-DE"
+sed -i "s|%FIXTURE%|$here/fixtures|" "$tmp/ES-DE/custom_systems/es_find_rules.xml"
+mkdir -p "$tmp/data/yukilaunch/themes/Broken" "$tmp/ES-DE/themes/tiny"
+echo '{"colors":{"accent":"#ff0000"}}' > "$tmp/data/yukilaunch/themes/Broken/theme.json"
+echo 'this is not QML' > "$tmp/data/yukilaunch/themes/Broken/Single.qml"
+cat > "$tmp/ES-DE/themes/tiny/capabilities.xml" <<'X'
+<themeCapabilities><variant name="list"><label language="en_US">Text list</label></variant><variant name="big"><label language="en_US">Big art</label></variant></themeCapabilities>
+X
+echo '<theme><view name="system"><text name="t"><text>tiny</text></text></view></theme>' > "$tmp/ES-DE/themes/tiny/theme.xml"
+export QT_FORCE_STDERR_LOGGING=1 XDG_DATA_HOME="$tmp/data" QT_QUICK_BACKEND=software ESDE_RESOURCES_DIR=/nonexistent
+
+# run NAME PAGE ACTIONS [args...]: output in $tmp/NAME.log, settings in $tmp/NAME/yukilaunch/config.ini
+run() {
+    local name=$1 page=$2 actions=$3 screen=${SCREEN:-rg35xxh}; shift 3
+    XDG_CONFIG_HOME="$tmp/$name" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/$screen.json" timeout 30 "$bin" \
+        --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --view "settings$page" --actions "$actions" "$@" > "$tmp/$name.log" 2>&1
+    echo "exit $?" >> "$tmp/$name.log"
+}
+seed() { mkdir -p "$tmp/$1/yukilaunch"; printf "$2" > "$tmp/$1/yukilaunch/config.ini"; }
+wait10=$(printf 'none,%.0s' $(seq 10)) # 0.6 s: time for the windows to be rebuilt
+
+seed file '[general]\ntheme=Broken\nscale=1.33\n'
+seed reset '[input]\nswap_ab=true\nlabels=xbox\n'
+seed all '[general]\nclock24=false\n[input]\nlabels=xbox\n'
+run scale :appearance "down,right,right,${wait10}down" &
+run clock :appearance down,down,accept &
+run theme :appearance "accept,down,accept,${wait10}up,down" &
+run estheme :appearance "accept,down,down,down,accept,${wait10}back,down,accept,down,accept,down,down,accept" &
+run file :appearance "down,right,${wait10}up" &
+run reset :controls favorite &
+run all :about up,accept,down,accept &
+run keep :about up,accept,accept &
+run romdir :library "accept,accept,${wait10}down" &
+run recent :library "down,down,down,down,down,right" &
+run emu :emulators "accept,down,accept" &
+SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
+run nav "" "nextSystem,accept,nextSystem,back,back,right" &
+run layout :screens "right,right" &
+wait
+
+fails=0
+ok() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
+has() { grep -q -- "$2" "$tmp/$1/yukilaunch/config.ini" 2>/dev/null; }
+log() { grep -q -- "$2" "$tmp/$1.log"; }
+ok "size steps by 5%"                         "has scale '^scale=1.1$'"
+ok "size rebuilds the window once"            "[ \$(grep -c 'single layout' $tmp/scale.log) = 2 ]"
+ok "still running after the rebuild"          "log scale 'after down.*settings=Appearance > 24-hour'"
+ok "clock is saved as off"                    "has clock '^clock24=false$'"
+ok "a theme with broken QML falls back"       "has theme '^theme=Broken$' && log theme 'using the built-in one' && log theme 'exit 0'"
+ok "ES-DE theme and its variant"              "has estheme 'es-de:tiny' && has estheme '^variant=big$' && log estheme 'variant big'"
+ok "[general] in the file is read"            "log file 'Broken.*Single' || log file \"theme's Single.qml failed\""
+ok "a size typed in the file steps on"        "has file '^scale=1.4$' && has file '^theme=Broken$'"
+ok "X resets one setting"                     "! has reset swap_ab && has reset '^labels=xbox$'"
+ok "reset everything"                         "! has all clock24 && ! has all labels"
+ok "the reset question defaults to no"        "log keep 'settings=About' && ! has keep ."
+ok "games folder is saved and reloaded"       "has romdir '^rom_dir=.*fixtures/ROMs$' && [ \$(grep -c 'systems, .*games (ROMs' $tmp/romdir.log) = 2 ]"
+ok "recent list off"                          "has recent '^show_favorites=false$'"
+ok "emulator per system"                      "grep -q . $tmp/emu/yukilaunch/config.ini && has emu 'emulators'"
+ok "swap screens is saved, still two windows" "has swap '^swap=true$' && [ \$(grep -c 'dual layout' $tmp/swap.log) = 2 ]"
+ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*ES-DE theme >' && log nav 'after right: view=systems'"
+ok "one screen does not offer two"            "! has layout dual"
+ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
+grep -hE 'qml.*(Error|Unable|undefined|loop)|TypeError|ReferenceError' "$tmp"/*.log | grep -v Broken | sort | uniq -c
+[ -n "${KEEP:-}" ] && cp -r "$tmp" "$KEEP"
+exit $((fails > 0))

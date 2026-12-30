@@ -10,9 +10,6 @@
 #include <SDL3/SDL.h>
 #endif
 
-static constexpr int kRepeatDelay = 380; // ms before a held direction repeats
-static constexpr int kRepeatEvery = 70;
-static constexpr int kRepeatFast = 35;   // after two seconds held
 
 Input *Input::instance()
 {
@@ -29,7 +26,11 @@ Input *Input::create(QQmlEngine *, QJSEngine *)
 void Input::init()
 {
     qApp->installEventFilter(this);
-    updateLabels();
+    decide();
+    connect(Config::instance(), &Config::valueChanged, this, [this](const QString &key) {
+        if (key.isEmpty() || key.startsWith(QStringLiteral("input/")))
+            decide();
+    });
 #ifdef YUKI_HAVE_SDL
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
@@ -54,7 +55,7 @@ void Input::press(const QString &a, bool repeatable)
     if (repeatable) {
         m_held = a;
         m_heldFor.start();
-        m_nextRepeat = kRepeatDelay;
+        m_nextRepeat = m_repeatDelay;
     }
 }
 
@@ -154,7 +155,7 @@ void Input::poll()
 #endif
     if (!m_held.isEmpty() && m_heldFor.elapsed() >= m_nextRepeat) {
         emit action(m_held);
-        m_nextRepeat += m_heldFor.elapsed() > 2000 ? kRepeatFast : kRepeatEvery;
+        m_nextRepeat += m_heldFor.elapsed() > 2000 ? m_repeatFast : m_repeatEvery;
     }
 }
 
@@ -201,6 +202,10 @@ void Input::decide()
     const QString confirm = c->value(QStringLiteral("input/confirm"), QStringLiteral("auto"));
     const bool east = confirm == u"east" || (confirm != u"south" && m_nintendo);
     m_confirmEast = east != swapAB();
+    const QString repeat = c->value(QStringLiteral("input/repeat"), QStringLiteral("normal"));
+    m_repeatDelay = repeat == u"slow" ? 550 : repeat == u"fast" ? 260 : 380;
+    m_repeatEvery = repeat == u"slow" ? 120 : repeat == u"fast" ? 45 : 70;
+    m_repeatFast = repeat == u"slow" ? 70 : repeat == u"fast" ? 20 : 35;
     updateLabels();
 }
 
@@ -212,7 +217,6 @@ bool Input::swapAB() const
 void Input::setSwapAB(bool on)
 {
     Config::instance()->setUserValue(QStringLiteral("input/swap_ab"), on ? QStringLiteral("true") : QStringLiteral("false"));
-    decide();
 }
 
 void Input::updateLabels()

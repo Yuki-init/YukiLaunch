@@ -28,6 +28,7 @@ private:
     QQuickWindow *create(const QString &role, QScreen *screen, int slot);
     void clear();
     void setShown(bool shown);
+    void settingChanged(const QString &key);
 
     QQmlEngine *m_engine;
     QString m_layout;
@@ -35,5 +36,6 @@ private:
     bool m_swapped = false;
     QList<QPointer<QQuickWindow>> m_windows;
     QStringList m_roles;
-    QTimer m_rebuild;
+    QTimer m_rebuild;  // screens plugged in or removed
+    QTimer m_apply;    // a setting changed
 };
