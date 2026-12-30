@@ -12,6 +12,7 @@
 #include "nav.h"
 #include "panel.h"
 #include "player.h"
+#include "power.h"
 #include "search.h"
 #include "settings.h"
 #include "windows.h"
@@ -80,6 +81,7 @@ static int run(int argc, char *argv[])
     });
     Nav *nav = Nav::instance();
     Launcher::instance()->setDryRun(p.isSet(dryOpt));
+    power::setDryRun(p.isSet(dryOpt));
     Device::instance();
     Extras::instance();
     Input *input = Input::instance();
@@ -117,6 +119,8 @@ static int run(int argc, char *argv[])
                 out << "after " << a.trimmed() << ": view=" << nav->view()
                                     << " system=" << nav->system().value(QStringLiteral("name")).toString()
                                     << " game=" << nav->game().value(QStringLiteral("name")).toString();
+                if (nav->menuOpen())
+                    out << " menu=" << nav->menuItems().value(nav->menuIndex()).toMap().value(QStringLiteral("id")).toString();
                 if (nav->cross())
                     out << " section=" << nav->section() << " row=" << nav->settingsRow();
                 if (const Media *m = Media::instance(); m->isOpen() || nav->onMedia())

@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+#include <functional>
 
 class QQmlEngine;
 class QJSEngine;
@@ -162,6 +163,8 @@ private:
     void toggleFavorite();
     void openMenu();
     void closeMenu();
+    void addMainEntries(const std::function<void(const char *, const QString &)> &add);
+    void showPowerMenu(bool on);
 
     SystemModel *m_systems;
     GameModel *m_games;
@@ -174,7 +177,7 @@ private:
     int m_onMedia = -1; // the kind (Media.kinds) that is the section
     int m_settingsRow = 0;
     QHash<QString, int> m_lastGame; // system -> game id
-    bool m_menuOpen = false;
+    bool m_menuOpen = false, m_powerMenu = false; // the menu shows its power entries
     QVariantList m_menuItems;
     int m_menuIndex = 0;
     QString m_toast;

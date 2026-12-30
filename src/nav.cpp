@@ -5,6 +5,7 @@
 #include "media.h"
 #include "panel.h"
 #include "player.h"
+#include "power.h"
 #include "search.h"
 #include "settings.h"
 
@@ -437,6 +438,8 @@ void Nav::action(const QString &a)
             m_menuIndex = (m_menuIndex + 1) % n;
         else if (a == u"accept")
             return activateMenu(m_menuIndex);
+        else if (a == u"back" && m_powerMenu)
+            return showPowerMenu(false);
         else if (a == u"back" || a == u"menu")
             return closeMenu();
         emit menuChanged();
@@ -602,6 +605,25 @@ void Nav::openMenu()
     const auto add = [this](const char *id, const QString &text) {
         m_menuItems << QVariantMap{{QStringLiteral("id"), QLatin1String(id)}, {QStringLiteral("text"), text}};
     };
+    if (m_powerMenu) {
+        if (power::canSleep())
+            add("suspend", QStringLiteral("Sleep"));
+        add("reboot", QStringLiteral("Restart the device"));
+        add("poweroff", QStringLiteral("Turn off"));
+        add("back", QStringLiteral("Back"));
+    } else {
+        addMainEntries(add);
+    }
+    m_menuIndex = 0;
+    for (int i = 0; i < m_menuItems.size(); ++i)
+        if (m_menuItems[i].toMap().value(QStringLiteral("id")) == keep)
+            m_menuIndex = i;
+    m_menuOpen = true;
+    emit menuChanged();
+}
+
+void Nav::addMainEntries(const std::function<void(const char *, const QString &)> &add)
+{
     const int id = currentGameId();
     if (m_view == u"games" && !m_onSettings && m_onMedia < 0 && id >= 0)
         add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
@@ -626,17 +648,25 @@ void Nav::openMenu()
     add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
     add("restart", QStringLiteral("Restart YukiLaunch"));
+    add("power", QStringLiteral("Power"));
     add("close", QStringLiteral("Close"));
-    m_menuIndex = 0;
-    for (int i = 0; i < m_menuItems.size(); ++i)
-        if (m_menuItems[i].toMap().value(QStringLiteral("id")) == keep)
-            m_menuIndex = i;
-    m_menuOpen = true;
+}
+
+// The power entries take the place of the others, and back again: two steps, so that no single press turns it off.
+void Nav::showPowerMenu(bool on)
+{
+    m_powerMenu = on;
+    openMenu();
+    if (!on)
+        for (int i = 0; i < m_menuItems.size(); ++i)
+            if (m_menuItems[i].toMap().value(QStringLiteral("id")) == QStringLiteral("power"))
+                m_menuIndex = i;
     emit menuChanged();
 }
 
 void Nav::closeMenu()
 {
+    m_powerMenu = false;
     m_menuOpen = false;
     emit menuChanged();
 }
@@ -646,7 +676,14 @@ void Nav::activateMenu(int index)
     if (index < 0 || index >= m_menuItems.size())
         return;
     const QString id = m_menuItems[index].toMap().value(QStringLiteral("id")).toString();
+    if (id == u"power" || id == u"back")
+        return showPowerMenu(id == u"power");
     closeMenu();
+    if (id == u"suspend" || id == u"reboot" || id == u"poweroff") {
+        if (id != u"suspend")
+            showToast(id == u"reboot" ? QStringLiteral("Restarting…") : QStringLiteral("Turning off…"));
+        return power::run(id);
+    }
     if (id == u"favorite") {
         action(QStringLiteral("favorite"));
     } else if (id == u"options") {

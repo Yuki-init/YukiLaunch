@@ -78,6 +78,7 @@ qt_add_qml_module(yukilaunch
         src/makers.h src/makers.cpp
         src/gamefile.h src/gamefile.cpp
         src/extras.h src/extras.cpp
+        src/power.h src/power.cpp
         src/nav.h src/nav.cpp
         src/settings.h src/settings.cpp
         src/media.h src/media.cpp

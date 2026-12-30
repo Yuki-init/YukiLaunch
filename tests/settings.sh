@@ -189,13 +189,18 @@ mkdir -p "$tmp/dpspcross/yukilaunch"; ln -s "$here/../layouts" "$tmp/dpspcross/y
 psp pspcross --set general/layout=cross --actions "${wait30}left,none" &
 psp pspback --set general/backdrop=false --actions "${wait30}none" &
 psp pspoff --set general/game_pictures=false --set media/game_sounds=off --actions "${wait30}none" &
+# power: only ever a line in the log here
+pw() { local n=$1; shift; XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --dry-run --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --actions "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
+pw pwoff "menu,up,up,accept,up,up,accept,none" &
+pw pwboot "menu,up,up,accept,up,up,up,accept,none" &
+pw pwback "menu,up,up,accept,back,back,none" &
 SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
-# restart: opens the menu, goes to the last entry but one; the new start runs until the timeout
+# restart: opens the menu, goes to the last entry but two; the new start runs until the timeout
 ( XDG_CONFIG_HOME="$tmp/restart" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 5 "$bin" \
-    --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --actions menu,up,up,accept > "$tmp/restart.out" 2>&1
+    --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --actions menu,up,up,up,accept > "$tmp/restart.out" 2>&1
   echo "exit $?" >> "$tmp/restart.out" ) &
 wait
 
@@ -220,6 +225,8 @@ ok "emulator per system"                      "grep -q . $tmp/emu/yukilaunch/con
 ok "swap screens is saved, still two windows" "has swap '^swap=true$' && [ \$(grep -c 'dual layout' $tmp/swap.log) = 2 ]"
 ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*settings=Theme >' && log nav 'after right: view=systems'"
 ok "one screen does not offer two"            "! has layout dual"
+ok "power: turn off and restart, in two steps" "log pwoff 'menu=poweroff' && [ \$(grep -c 'yukilaunch: power: poweroff' $tmp/pwoff.log) = 1 ] && log pwboot 'yukilaunch: power: reboot'"
+ok "power: back to the menu, then out"         "log pwback 'after back:.*menu=power' && tail -2 $tmp/pwback.log | grep -v menu= | grep -q 'after none' && ! grep -q 'yukilaunch: power' $tmp/pwback.log"
 ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
