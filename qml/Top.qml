@@ -48,7 +48,7 @@ Window {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottomMargin: Units.px(4)
-            text: (Nav.systemIndex + 1) + " / " + Library.systemCount
+            text: (Nav.system.maker ? Nav.system.maker + "  ·  " : "") + (Nav.systemIndex + 1) + " / " + Library.systemCount
             size: 3
             muted: true
         }

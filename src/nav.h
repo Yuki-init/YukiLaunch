@@ -25,7 +25,7 @@ public:
 signals:
     void revisionChanged();
 public:
-    enum Role { NameRole = Qt::UserRole + 1, FullNameRole, PlatformRole, CountRole, LogoRole, KindRole, FavoritesRole, IconRole };
+    enum Role { NameRole = Qt::UserRole + 1, FullNameRole, PlatformRole, CountRole, LogoRole, KindRole, FavoritesRole, IconRole, MakerRole };
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -153,6 +153,7 @@ private:
     Nav();
     void sync();
     void setSystem(int index, bool keepView);
+    void jumpGroup(int dir);
     void setGame(int index);
     void moveGame(int delta, bool wrap);
     void jumpLetter(int dir);

@@ -74,7 +74,7 @@ Item {
         }
         YText {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: (Nav.systemIndex + 1) + " / " + Library.systemCount
+            text: (Nav.system.maker ? Nav.system.maker + "  ·  " : "") + (Nav.systemIndex + 1) + " / " + Library.systemCount
             size: 3
             muted: true
         }
@@ -84,6 +84,6 @@ Item {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: Units.px(3)
-        hints: [{ key: "accept", text: "Open" }, { key: "menu", text: "Menu" }]
+        hints: [{ key: "accept", text: "Open" }, { key: "pageDown", text: "Group" }, { key: "menu", text: "Menu" }]
     }
 }

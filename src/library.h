@@ -38,6 +38,8 @@ struct System
     esde::SystemDef def;
     QString dir;
     QString altLabel;
+    QString maker; // empty: a list, tools and the like, or not known
+    int group = 0; // neighbours with the same number belong together
     QList<int> games; // ids into Library's game list, in display order
 };
 

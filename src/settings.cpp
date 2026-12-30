@@ -428,6 +428,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Covers and screenshots, as ES-DE's scraper saves them. Now: ") + shortPath(lib->mediaDirectory()));
         rows << folder(S("esde/home"), S("ES-DE data folder"), S("Automatic"),
                        S("Has ES-DE's settings and game lists. YukiLaunch only reads it. Now: ") + shortPath(lib->esdeHome()));
+        rows << choice(S("library/systems"), S("Order of the systems"), {{S("maker"), S("Manufacturer")}, {S("name"), S("Name")}}, S("maker"),
+                       S("Manufacturer puts each maker's systems together, the oldest first. L and R jump from one maker to the next."));
         rows << choice(S("library/sort"), S("Sort games by"),
                        {{S("name"), S("Name")}, {S("played"), S("Last played")}, {S("time"), S("Play time")},
                         {S("rating"), S("Rating")}, {S("newest"), S("Newest first")}, {S("oldest"), S("Oldest first")}},

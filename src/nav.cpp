@@ -83,6 +83,7 @@ QVariant SystemModel::data(const QModelIndex &index, int role) const
                                            : Config::systemIcon(s.def.name);
     case FavoritesRole:
         return int(std::count_if(s.games.begin(), s.games.end(), [lib](int id) { return lib->game(id).favorite; }));
+    case MakerRole: return s.maker;
     case KindRole:
         return s.kind == System::Favorites ? QStringLiteral("favorites")
              : s.kind == System::Recent    ? QStringLiteral("recent")
@@ -96,7 +97,7 @@ QHash<int, QByteArray> SystemModel::roleNames() const
 {
     return {{NameRole, "name"}, {FullNameRole, "fullName"}, {PlatformRole, "platform"},
             {CountRole, "count"}, {LogoRole, "logo"}, {KindRole, "kind"},
-            {FavoritesRole, "favorites"}, {IconRole, "icon"}};
+            {FavoritesRole, "favorites"}, {IconRole, "icon"}, {MakerRole, "maker"}};
 }
 
 // --- GameModel ---
@@ -288,6 +289,29 @@ void Nav::setDual(bool d)
     emit dualChanged();
 }
 
+// The first system of the next group (tools, lists, a manufacturer); back goes to the start of this one first.
+void Nav::jumpGroup(int dir)
+{
+    const Library *lib = Library::instance();
+    const int n = lib->systemCount();
+    if (n == 0)
+        return;
+    const auto start = [&](int i) {
+        while (i > 0 && lib->system(i - 1).group == lib->system(i).group)
+            --i;
+        return i;
+    };
+    int i = m_systemIndex;
+    if (dir < 0) {
+        i = start(i) < i ? start(i) : start((i + n - 1) % n);
+    } else {
+        const int group = lib->system(i).group;
+        while (i < n && lib->system(i).group == group)
+            ++i;
+    }
+    setSystem(i, true);
+}
+
 void Nav::setSystem(int index, bool keepView)
 {
     const Library *lib = Library::instance();
@@ -433,6 +457,8 @@ void Nav::action(const QString &a)
             setSystem(std::max(0, m_systemIndex - c), true);
         else if (a == u"down")
             setSystem(std::min(Library::instance()->systemCount() - 1, m_systemIndex + c), true);
+        else if (a == u"pageUp" || a == u"pageDown")
+            jumpGroup(a == u"pageUp" ? -1 : 1);
         else if (a == u"accept")
             openSystem(m_systemIndex);
         return;

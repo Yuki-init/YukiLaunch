@@ -231,6 +231,7 @@ favorites_first=   ; true | false
 show_hidden=       ; true | false
 show_favorites=true
 show_most_played=false
+systems=maker      ; maker (then by year) | name
 apps_first=true    ; tools, ports and emulators together before the other systems
 group_discs=true   ; a game on several discs is listed once
 show_collections=true ; ES-DE's custom collections that are switched on there
@@ -264,6 +265,7 @@ language=
 | `src/units.*` | the scaling model (`Units` attached property) |
 | `src/esde.*` | ES-DE files: systems, find rules, settings, gamelists, launch commands |
 | `src/discs.*` | games on several discs: `.m3u` files, names with "(Disc 1)" |
+| `src/makers.*` | the systems' manufacturers and years |
 | `src/library.*` | scanning (worker thread), media matching, collections, state.json |
 | `src/nav.*` | view state, input actions, menu, system and game models |
 | `src/settings.*` | the settings menu: pages, rows, folder browser |

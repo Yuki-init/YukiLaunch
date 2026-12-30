@@ -45,12 +45,12 @@ run reset :controls favorite &
 run all :about up,accept,down,accept &
 run keep :about up,accept,accept &
 run romdir :library "accept,accept,${wait10}down" &
-run recent :library "down,down,down,down,down,down,down,down,right" &
+run recent :library "down,down,down,down,down,down,down,down,down,right" &
 run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
 run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
-    --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
+    --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
 # media: tracks of ten seconds of silence, one of them as a "video"; a game that runs for a second and a half
 mkdir -p "$tmp/m/Music/Album" "$tmp/m/Videos" "$tmp/m/Photos" "$tmp/mES"; cp -r "$tmp/ES-DE/." "$tmp/mES"
@@ -171,7 +171,13 @@ cp -r "$tmp/ES-DE" "$tmp/apES"; mkdir -p "$tmp/apROMs"/{tools,ports,emulators,sn
   echo "<system><name>$a</name><fullname>$b</fullname><path>%ROMPATH%/$a</path><extension>$c</extension><command>echo %ROM%</command></system>"; done; echo '</systemList>'; } > "$tmp/apES/custom_systems/es_systems.xml"
 apps() { local n=$1; shift; XDG_DATA_HOME="$tmp/d$n" XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/apES" --rom-dir "$tmp/apROMs" "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
 apps apon --actions none,left,left,left,left,right &
-apps apoff --set library/apps_first=false --actions none,right,right,right,right &
+apps apoff --set library/apps_first=false --set library/systems=name --actions none,right,right,right,right &
+cp -r "$tmp/apROMs" "$tmp/mkROMs"; mkdir -p "$tmp/mkROMs"/{psx,ps2,gba,nes,scummvm,mame}; for n in psx ps2 gba nes scummvm mame; do touch "$tmp/mkROMs/$n/G.sfc"; done
+cp -r "$tmp/apES" "$tmp/mkES"; sed -i '/<.systemList>/d' "$tmp/mkES/custom_systems/es_systems.xml"
+{ for n in psx:PlayStation ps2:PlayStation_2 gba:Game_Boy_Advance nes:NES scummvm:Engine mame:MAME; do echo "<system><name>${n%:*}</name><fullname>${n#*:}</fullname><path>%ROMPATH%/${n%:*}</path><extension>.sfc</extension><command>echo %ROM%</command></system>"; done; echo '</systemList>'; } >> "$tmp/mkES/custom_systems/es_systems.xml"
+maker() { local n=$1; shift; XDG_DATA_HOME="$tmp/d$n" XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/mkES" --rom-dir "$tmp/mkROMs" "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
+maker mkall --actions none,right,right,right,right,right,right,right,right &
+maker mkjump --actions none,pageDown,pageDown,pageDown,pageDown,pageDown,pageUp,right,pageUp &
 SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
@@ -205,7 +211,7 @@ ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && l
 ok "one screen does not offer two"            "! has layout dual"
 ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
-ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=6' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
+ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
 ok "photos: next, zoom, back out"              "log mphoto 'after accept:.*photo 1/2 x1' && log mphoto 'after right:.*photo 2/2 x1' && log mphoto 'after pageDown:.*x2' && ! tail -2 $tmp/mphoto.log | grep -q media="
 if command -v mpv > /dev/null; then
@@ -214,7 +220,7 @@ if command -v mpv > /dev/null; then
     ok "music pauses for a game and goes on"  "log mgame 'game ended' && log mgame 'paused=three' && tail -2 $tmp/mgame.log | grep -q 'playing=three'"
     ok "no mpv is left behind"                "! pgrep -f 'input-ipc-server=.*--ao=null --vo=null' > /dev/null"
 fi
-ok "cover grid: rows, columns, pages, back"     "log covers 'after down:.*game=Brass Comet 10' && log covers 'after pageDown:.*system=snes' && log covers 'after nextSystem: view=games system=psx' && log covers 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/covers.log"
+ok "cover grid: rows, columns, pages, back"     "log covers 'after down:.*game=Brass Comet 10' && log covers 'after pageDown:.*system=snes' && log covers 'after nextSystem: view=games system=gba' && log covers 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/covers.log"
 for l in spotlight channels minimal; do
     ok "$l: opens a system and goes back"     "log l$l 'after accept: view=games' && log l$l 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/l$l.log"
 done
@@ -242,6 +248,8 @@ ok "discs: start with one of them, or disc 1 elsewhere" "ll mdpick 'mROMs/psx/Ep
 order() { grep -o 'system=[a-z0-9]*' "$tmp/$1.log" | cut -d= -f2 | tr '\n' ' '; }
 ok "tools, ports, emulators first, start on games" "[ \"\$(order apon)\" = 'atari2600 emulators ports tools snes tools ' ]"
 ok "after a game, still on the same system"    "tail -2 $tmp/playtime.log | grep -q 'system=gba game=Saltwind'"
+ok "systems by maker, oldest first, unknown last" "[ \"\$(order mkall)\" = 'mame atari2600 nes snes gba psx ps2 scummvm tools ' ]"
+ok "L and R jump from maker to maker"          "[ \"\$(order mkjump)\" = 'mame atari2600 nes psx scummvm tools scummvm tools scummvm ' ]"
 ok "or by name like the others"                "[ \"\$(order apoff)\" = 'atari2600 emulators ports snes tools ' ]"
 ok "systems that use both screens can be set"  "log two 'settings=Games that use both screens >' && grep -A3 'two_screens' $tmp/two/yukilaunch/config.ini | grep -q '=true$'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"

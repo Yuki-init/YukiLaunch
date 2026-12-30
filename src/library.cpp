@@ -1,6 +1,7 @@
 #include "library.h"
 #include "config.h"
 #include "discs.h"
+#include "makers.h"
 
 #include <QCollator>
 #include <QDir>
@@ -215,7 +216,7 @@ QString Library::homeSetting() const
 void Library::settingChanged(const QString &key)
 {
     if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count" || key == u"library/sort"
-        || key == u"library/apps_first" || key == u"library/show_most_played" || key == u"library/show_collections") {
+        || key == u"library/apps_first" || key == u"library/systems" || key == u"library/show_most_played" || key == u"library/show_collections") {
         rebuild();
         return;
     }
@@ -312,7 +313,15 @@ void Library::rebuild()
         const double x = sortKey(m_games[a]), y = sortKey(m_games[b]);
         return x != y ? x > y : byName(a, b);
     };
+    const bool byMaker = Config::instance()->value(QStringLiteral("library/systems"), QStringLiteral("maker")) != u"name";
     std::sort(m_real.begin(), m_real.end(), [&](const System &a, const System &b) {
+        if (byMaker) { // then by year; what has no known maker comes last
+            const Maker x = makerOf(a.def.name), y = makerOf(b.def.name);
+            if (x.name != y.name)
+                return x.name.isEmpty() || y.name.isEmpty() ? y.name.isEmpty() : coll.compare(x.name, y.name) < 0;
+            if (x.year != y.year)
+                return x.year < y.year;
+        }
         return coll.compare(a.def.fullName, b.def.fullName) < 0;
     });
     if (!m_paths.showHidden) {
@@ -418,6 +427,13 @@ void Library::rebuild()
                     m_systems.move(i, m_first++);
                     break;
                 }
+    for (int i = 0; i < m_systems.size(); ++i) {
+        System &s = m_systems[i];
+        const auto kind = [&](int n) { return n < m_first ? 0 : m_systems[n].kind != System::Real ? 1 : 2; };
+        s.maker = byMaker && kind(i) == 2 ? makerOf(s.def.name).name : QString();
+        const bool with = i > 0 && kind(i) == kind(i - 1) && s.maker == m_systems[i - 1].maker;
+        s.group = i == 0 ? 0 : m_systems[i - 1].group + (with ? 0 : 1);
+    }
     emit changed();
 }
 
