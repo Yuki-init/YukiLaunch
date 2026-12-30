@@ -44,6 +44,10 @@ run emu :emulators "accept,down,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
+# restart: opens the menu, goes to the last entry but one; the new start runs until the timeout
+( XDG_CONFIG_HOME="$tmp/restart" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 5 "$bin" \
+    --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --actions menu,up,up,accept > "$tmp/restart.out" 2>&1
+  echo "exit $?" >> "$tmp/restart.out" ) &
 wait
 
 fails=0
@@ -67,6 +71,7 @@ ok "emulator per system"                      "grep -q . $tmp/emu/yukilaunch/con
 ok "swap screens is saved, still two windows" "has swap '^swap=true$' && [ \$(grep -c 'dual layout' $tmp/swap.log) = 2 ]"
 ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*ES-DE theme >' && log nav 'after right: view=systems'"
 ok "one screen does not offer two"            "! has layout dual"
+ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
 grep -hE 'qml.*(Error|Unable|undefined|loop)|TypeError|ReferenceError' "$tmp"/*.log | grep -v Broken | sort | uniq -c
 [ -n "${KEEP:-}" ] && cp -r "$tmp" "$KEEP"

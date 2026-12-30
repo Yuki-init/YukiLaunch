@@ -30,6 +30,7 @@ Pad: d-pad or left stick, A, B, X/Y (favourite), L/R (page), L2/R2 (system), Sta
 A follows the label on the pad: on Nintendo-style pads A is the right button. Start > Swap A and B moves confirm to the
 other button (saved in `~/.config/yukilaunch/config.ini`). For pads SDL does not know, `[input] labels=nintendo` in
 `/etc/yukilaunch/config.ini` says A is the right button (TekNix sets it on boards with such a pad).
+Start > Restart YukiLaunch starts it over; there is no Quit, as it is the device's home screen.
 Start > Settings changes everything else: themes, text size, screens, controls, folders, lists and emulators.
 Touch: tap to select, tap again to open or launch. Every hint at the bottom is a button. On two screens, swipe
 the carousel or drag its scrubber.

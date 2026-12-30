@@ -16,8 +16,14 @@
 #include <QQmlEngine>
 #include <QTextStream>
 #include <QTimer>
+#include <cstdio>
+#include <unistd.h>
+#include <vector>
 
-int main(int argc, char *argv[])
+static constexpr int kRestart = 1000; // run()'s result for the menu's Restart: no real exit code is above 255
+static constexpr char kRestarted[] = "YUKILAUNCH_RESTARTED";
+
+static int run(int argc, char *argv[])
 {
     // Qt Quick sizes its texture atlas (glyphs, small images) to the next power of two above the window: 4096 px
     // wide at 1440p, 32 MB of GPU memory. 1024x1024 holds what a launcher needs (measured: tests/bench/compare.sh).
@@ -50,6 +56,9 @@ int main(int argc, char *argv[])
     const QCommandLineOption actionsOpt(QStringLiteral("actions"), QStringLiteral("Comma-separated input actions to play once loaded (testing), e.g. down,down,accept."), QStringLiteral("list"));
     p.addOptions({actionsOpt, layoutOpt, windowedOpt, homeOpt, romOpt, mediaOpt, setOpt, dryOpt, viewOpt, systemOpt, gameOpt, shotOpt, prefixOpt});
     p.process(app);
+    // after a restart, --view, --actions and --screenshot (start state, tests) are not played again
+    const bool restarted = qEnvironmentVariableIsSet(kRestarted);
+    qunsetenv(kRestarted);
 
     Config::instance()->load(p.values(setOpt));
     Library *lib = Library::instance();
@@ -69,7 +78,7 @@ int main(int argc, char *argv[])
     Input *input = Input::instance();
     input->init();
     QObject::connect(input, &Input::action, nav, &Nav::action);
-    QObject::connect(nav, &Nav::quitRequested, &app, &QCoreApplication::quit);
+    QObject::connect(nav, &Nav::restartRequested, &app, [] { QCoreApplication::exit(kRestart); });
 
     QSize windowed;
     if (p.isSet(windowedOpt)) {
@@ -88,6 +97,8 @@ int main(int argc, char *argv[])
         if (!first)
             return;
         first = false;
+        if (restarted)
+            return;
         nav->start(p.value(viewOpt), p.value(systemOpt), p.isSet(gameOpt) ? p.value(gameOpt).toInt() : -1);
         const QStringList actions = p.value(actionsOpt).split(u',', Qt::SkipEmptyParts);
         int delay = 0;
@@ -118,4 +129,21 @@ int main(int argc, char *argv[])
     wm.build();
     lib->reload();
     return app.exec();
+}
+
+int main(int argc, char *argv[])
+{
+    // Qt removes the arguments it handles (-platform ...) from argv: keep them all for a restart
+    std::vector<char *> args(argv, argv + argc);
+    args.push_back(nullptr);
+    const int code = run(argc, argv);
+    if (code != kRestart)
+        return code;
+    // Restart: the same process starts over, so the session (gamescope, sway) waiting on it carries on. Looked up by
+    // name again: after an update this is the new version.
+    qInfo("yukilaunch: restarting");
+    qputenv(kRestarted, "1");
+    execvp(args[0], args.data());
+    perror("yukilaunch: restart");
+    return 1; // the session starts it again
 }

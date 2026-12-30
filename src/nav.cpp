@@ -464,7 +464,7 @@ void Nav::openMenu()
         add("swapab", Input::instance()->swapAB() ? QStringLiteral("Swap A and B: on") : QStringLiteral("Swap A and B: off"));
     add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
-    add("quit", QStringLiteral("Quit YukiLaunch"));
+    add("restart", QStringLiteral("Restart YukiLaunch"));
     add("close", QStringLiteral("Close"));
     m_menuIndex = 0;
     for (int i = 0; i < m_menuItems.size(); ++i)
@@ -500,8 +500,8 @@ void Nav::activateMenu(int index)
     } else if (id == u"reload") {
         showToast(QStringLiteral("Reloading games…"));
         Library::instance()->reload();
-    } else if (id == u"quit") {
-        emit quitRequested();
+    } else if (id == u"restart") {
+        emit restartRequested();
     }
 }
 

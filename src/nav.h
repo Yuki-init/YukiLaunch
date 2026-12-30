@@ -126,7 +126,7 @@ signals:
     void toastChanged();
     void dualChanged();
     void swapScreensRequested();
-    void quitRequested();
+    void restartRequested();
 
 private:
     Nav();
