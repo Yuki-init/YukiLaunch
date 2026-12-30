@@ -38,6 +38,7 @@ set(YUKI_QML
     qml/MediaPage.qml
     qml/NowPlaying.qml
     qml/PhotoView.qml
+    qml/SearchPage.qml
     qml/Toast.qml
     qml/LaunchOverlay.qml
     qml/StateOverlay.qml
@@ -75,6 +76,7 @@ qt_add_qml_module(yukilaunch
         src/settings.h src/settings.cpp
         src/media.h src/media.cpp
         src/player.h src/player.cpp
+        src/search.h src/search.cpp
         src/launcher.h src/launcher.cpp
         src/input.h src/input.cpp
         src/device.h src/device.cpp

@@ -10,6 +10,7 @@
 #include "media.h"
 #include "nav.h"
 #include "player.h"
+#include "search.h"
 #include "settings.h"
 #include "windows.h"
 
@@ -50,7 +51,7 @@ static int run(int argc, char *argv[])
     const QCommandLineOption mediaOpt(QStringLiteral("media-dir"), QStringLiteral("Media folder, over ES-DE's MediaDirectory setting."), QStringLiteral("dir"));
     const QCommandLineOption setOpt(QStringLiteral("set"), QStringLiteral("A setting, as in config.ini: section/key=value. Repeatable."), QStringLiteral("key=value"));
     const QCommandLineOption dryOpt(QStringLiteral("dry-run"), QStringLiteral("Print launch commands instead of running them."));
-    const QCommandLineOption viewOpt(QStringLiteral("view"), QStringLiteral("Start in this view: systems, games, settings, settings:<page> (appearance, controls, ...) or media:<kind> (music, video, photo)."), QStringLiteral("view"));
+    const QCommandLineOption viewOpt(QStringLiteral("view"), QStringLiteral("Start in this view: systems, games, search, settings, settings:<page> (appearance, controls, ...) or media:<kind> (music, video, photo)."), QStringLiteral("view"));
     const QCommandLineOption systemOpt(QStringLiteral("system"), QStringLiteral("Start on this system (ES-DE name, e.g. snes)."), QStringLiteral("name"));
     const QCommandLineOption gameOpt(QStringLiteral("game"), QStringLiteral("Start on this game (index in the list)."), QStringLiteral("n"));
     const QCommandLineOption shotOpt(QStringLiteral("screenshot"), QStringLiteral("Save each window to DIR/<prefix><role>.png once loaded, then quit."), QStringLiteral("dir"));
@@ -120,6 +121,9 @@ static int run(int argc, char *argv[])
                         << (m->photo().isEmpty() ? QString() : QStringLiteral(" photo %1/%2 x%3").arg(m->photoNumber()).arg(m->photoCount()).arg(m->zoom()));
                 if (const Player *pl = Player::instance(); pl->music())
                     out << (pl->paused() ? " paused=" : " playing=") << pl->title() << " by " << pl->artist();
+                if (const Search *s = Search::instance(); s->isOpen())
+                    out << " search='" << s->query() << "' matches=" << s->total() << (s->onResults() ? " on results " : " on keys ")
+                        << (s->onResults() ? s->index() : s->key());
                 if (Settings::instance()->isOpen())
                     out << " settings=" << Settings::instance()->title() << " > " << Settings::instance()->label();
                 out << Qt::endl;

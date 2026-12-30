@@ -102,6 +102,12 @@ go gemu menu,down,accept,accept,up,accept,back,accept --system snes --game 4 &
 go ghide "menu,down,accept,down,accept,accept,${wait10}accept,back,${wait10}none" --system gba --game 0 &
 go sortn none --system snes --game 0 --set library/sort=newest --set library/favorites_first=false &
 go sorto none --system snes --game 0 --set library/sort=oldest --set library/favorites_first=false &
+( XDG_CONFIG_HOME="$tmp/search" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" --dry-run \
+    --rom-dir "$here/fixtures/ROMs" --view search --actions right,accept,down,down,left,right,right,right,right,right,accept,pageDown,down,accept > "$tmp/search.log" 2>&1
+  echo "exit $?" >> "$tmp/search.log" ) &
+( XDG_CONFIG_HOME="$tmp/surprise" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --view games --system gba --actions menu,down,down,down,accept > "$tmp/surprise.log" 2>&1
+  echo "exit $?" >> "$tmp/surprise.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -151,6 +157,8 @@ ok "play time is added up"                     "log playtime 'game ended (exit 0
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"
 ok "sorting by year, both ways"                "a=\$(grep -o 'game=.*' $tmp/sortn.log) && b=\$(grep -o 'game=.*' $tmp/sorto.log) && [ -n \"\$a\" ] && [ \"\$a\" != \"\$b\" ]"
+ok "search: finds, launches, shows the game"   "log search \"search='br' matches=2 on results 1\" && log search 'launch: .*Brass Comet 2' && log search 'after accept: view=games system=snes game=Brass Comet 2'"
+ok "surprise: another game of the open list"   "log surprise 'after accept: view=games system=gba' && ! log surprise 'after accept:.*game=Coral Circuit'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

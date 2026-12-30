@@ -4,11 +4,13 @@
 #include "library.h"
 #include "media.h"
 #include "player.h"
+#include "search.h"
 #include "settings.h"
 
 #include <QDateTime>
 #include <QFileInfo>
 #include <QQmlEngine>
+#include <QRandomGenerator>
 #include <QUrl>
 
 static QString mediaUrl(const Game &g, std::initializer_list<const char *> types)
@@ -395,6 +397,8 @@ void Nav::action(const QString &a)
         return Settings::instance()->action(a);
     if (!m_menuOpen && (Media::instance()->isOpen() || !Media::instance()->photo().isEmpty()))
         return Media::instance()->action(a);
+    if (Search::instance()->isOpen())
+        return Search::instance()->action(a);
     if (m_menuOpen) {
         const int n = int(m_menuItems.size());
         if (a == u"up" || a == u"left")
@@ -583,6 +587,10 @@ void Nav::openMenu()
                                        {QStringLiteral("text"), k.toMap().value(QStringLiteral("label"))}};
     if (m_dual)
         add("swap", QStringLiteral("Swap screens"));
+    if (Library::instance()->visibleCount() > 0) {
+        add("search", QStringLiteral("Find a game"));
+        add("surprise", QStringLiteral("Surprise me"));
+    }
     add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
     add("restart", QStringLiteral("Restart YukiLaunch"));
@@ -626,6 +634,10 @@ void Nav::activateMenu(int index)
         Player::instance()->next();
     } else if (id == u"stop") {
         Player::instance()->stop();
+    } else if (id == u"search") {
+        Search::instance()->open();
+    } else if (id == u"surprise") {
+        surprise();
     } else if (id == u"swap") {
         emit swapScreensRequested();
     } else if (id == u"reload") {
@@ -634,6 +646,42 @@ void Nav::activateMenu(int index)
     } else if (id == u"restart") {
         emit restartRequested();
     }
+}
+
+void Nav::showGame(int id)
+{
+    const Library *lib = Library::instance();
+    if (id < 0 || id >= lib->gameCount())
+        return;
+    const int si = lib->indexOfSystem(lib->game(id).system);
+    if (si < 0)
+        return;
+    if (m_cross)
+        selectSection(firstSystem() + si); // also off the settings and media
+    openSystem(si);
+    setGame(int(m_games->ids().indexOf(id)));
+}
+
+void Nav::surprise()
+{
+    const Library *lib = Library::instance();
+    QList<int> ids;
+    if (m_view == u"games" && !m_onSettings && m_onMedia < 0) {
+        ids = m_games->ids();
+    } else {
+        for (const System &s : lib->realSystems())
+            if (Config::systemIcon(s.def.name) != u"tools") // scripts, not games
+                ids << s.games;
+    }
+    ids.removeAll(currentGameId());
+    if (ids.isEmpty())
+        return;
+    const int id = ids[QRandomGenerator::global()->bounded(int(ids.size()))];
+    if (m_view == u"games" && !m_onSettings && m_onMedia < 0)
+        setGame(int(m_games->ids().indexOf(id)));
+    else
+        showGame(id);
+    showToast(QStringLiteral("How about this one?"));
 }
 
 void Nav::showToast(const QString &text)
@@ -657,6 +705,8 @@ void Nav::start(const QString &view, const QString &system, int game)
         m_cross ? selectSection(1 + int(Media::instance()->kindIds().indexOf(view.section(u':', 1)))) : Media::instance()->openPage(view.section(u':', 1));
     else if (view == u"games")
         openSystem(m_systemIndex);
+    else if (view == u"search")
+        Search::instance()->open();
     else if (view.startsWith(u"settings"))
         Settings::instance()->open(view.section(u':', 1));
 }

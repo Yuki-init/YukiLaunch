@@ -95,6 +95,12 @@ YukiLaunch, and nothing in memory while nothing plays. Music goes on under the l
 `music_in_games` is on. A video gets the screen like a game; the pad works through YukiLaunch: confirm pauses, left and
 right 10 s, L1/R1 a minute, L2/R2 five, up and down the volume, X subtitles, Select the language, back stops and
 remembers the place. Photos: left and right, L1/R1 zoom, confirm for a slideshow.
+## Finding a game
+
+Start > Find a game (`src/search.*`, `qml/SearchPage.qml`) looks in every system's names: each word typed has to be in
+the name, without regard to case, accents or punctuation; names that start with it come first. Confirm launches, X
+shows the game in its system's list. A real keyboard types straight into it. Start > Surprise me selects a random game,
+of the open list or, from the systems page, of all of them.
 
 ## Themes
 

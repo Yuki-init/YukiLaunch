@@ -1,5 +1,6 @@
 #include "input.h"
 #include "config.h"
+#include "search.h"
 
 #include <QCoreApplication>
 #include <QKeyEvent>
@@ -168,6 +169,15 @@ bool Input::eventFilter(QObject *obj, QEvent *ev)
     auto *k = static_cast<QKeyEvent *>(ev);
     QString a;
     bool rep = false;
+    if (Search *s = Search::instance(); s->isOpen() && !s->onResults()) { // letters are typed here, not shortcuts
+        const QString t = k->text();
+        const bool letter = t.size() == 1 && t[0].isPrint() && !(k->modifiers() & (Qt::ControlModifier | Qt::AltModifier));
+        if (letter || k->key() == Qt::Key_Backspace) {
+            if (ev->type() == QEvent::KeyPress)
+                letter ? s->keyboard(t.toLower()) : s->erase();
+            return true;
+        }
+    }
     switch (k->key()) {
     case Qt::Key_Up: a = QStringLiteral("up"); rep = true; break;
     case Qt::Key_Down: a = QStringLiteral("down"); rep = true; break;
