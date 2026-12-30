@@ -80,9 +80,11 @@ class Nav : public QObject
     // a horizontal carousel of games (ES-DE themes): left/right move one game, up/down jump by letter
     Q_PROPERTY(bool gameHorizontal MEMBER m_gameHorizontal NOTIFY layoutChanged)
     // A cross (layouts/cross sets it): sections across, the selected one's rows up and down, always both in view.
-    // Section 0 is the settings, section n the system n - 1. L2/R2 jump by letter.
+    // Section 0 is the settings, then Media.kinds, then the systems. L2/R2 jump by letter, or by track in music.
     Q_PROPERTY(bool cross READ cross WRITE setCross NOTIFY layoutChanged)
     Q_PROPERTY(int section READ section NOTIFY sectionChanged)
+    Q_PROPERTY(int firstSystem READ firstSystem NOTIFY sectionsChanged) // the first system's section
+    Q_PROPERTY(bool onMedia READ onMedia NOTIFY sectionChanged)
     Q_PROPERTY(int settingsRow READ settingsRow NOTIFY sectionChanged)
     Q_PROPERTY(QVariantList settingsPages READ settingsPages CONSTANT)
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)
@@ -105,7 +107,9 @@ public:
     int gameCount() const { return m_games->rowCount(); }
     bool cross() const { return m_cross; }
     void setCross(bool c);
-    int section() const { return m_onSettings ? 0 : m_systemIndex + 1; }
+    int section() const { return m_onSettings ? 0 : m_onMedia >= 0 ? 1 + m_onMedia : firstSystem() + m_systemIndex; }
+    int firstSystem() const;
+    bool onMedia() const { return m_onMedia >= 0; }
     int settingsRow() const { return m_settingsRow; }
     QVariantList settingsPages() const;
     Q_INVOKABLE void selectSection(int section);
@@ -136,6 +140,7 @@ signals:
     void gameChanged();
     void layoutChanged();
     void sectionChanged();
+    void sectionsChanged();
     void menuChanged();
     void toastChanged();
     void dualChanged();
@@ -162,6 +167,7 @@ private:
     int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
     bool m_gameHorizontal = false;
     bool m_cross = false, m_onSettings = false;
+    int m_onMedia = -1; // the kind (Media.kinds) that is the section
     int m_settingsRow = 0;
     QHash<QString, int> m_lastGame; // system -> game id
     bool m_menuOpen = false;

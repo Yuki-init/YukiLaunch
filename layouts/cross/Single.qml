@@ -1,7 +1,7 @@
 import QtQuick
 import Yuki
 
-// Cross: sections across (the settings, then every system), the selected one's rows up and down through it. Systems
+// Cross: sections across (the settings, music, videos and photos if there are any, then every system), the selected one's rows up and down through it. Systems
 // and games are in view together, so there is no page to open or go back from. Nav.cross has the navigation.
 // Nothing moves unless the selection does, so an idle screen costs no power.
 Window {
@@ -17,11 +17,12 @@ Window {
     readonly property real barH: tile + Units.px(6)                // with the name under it
     readonly property real rowH: Units.px(9.5)
     readonly property bool onSettings: Nav.section === 0
+    readonly property bool onGames: !onSettings && !Nav.onMedia
 
     Background { anchors.fill: parent }
     Item { // the selected game's picture, faint, over the whole screen
         anchors.fill: parent
-        opacity: !win.onSettings && Theme.backdrop ? 0.2 : 0
+        opacity: win.onGames && Theme.backdrop ? 0.2 : 0
         Behavior on opacity { NumberAnimation { duration: 200 } }
         ArtImage {
             anchors.fill: parent
@@ -135,7 +136,7 @@ Window {
         model: Nav.games
         currentIndex: Nav.gameIndex
         visible: opacity > 0
-        opacity: win.onSettings ? 0 : 1
+        opacity: win.onGames ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
         onHeightChanged: Nav.pageSize = Math.max(1, Math.floor((height - selY) / win.rowH))
         onMovementEnded: Nav.selectGame(currentIndex)
@@ -176,6 +177,38 @@ Window {
         }
     }
 
+    CrossColumn {
+        id: media
+        model: Media.rows
+        currentIndex: Media.index
+        visible: opacity > 0
+        opacity: Nav.onMedia ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Binding { target: Media; property: "columns"; value: 1; when: Nav.onMedia }
+        delegate: CrossRow {
+            id: m
+            required property int index
+            required property var modelData
+            readonly property bool playing: Player.music && Player.file === modelData.path
+            width: win.width
+            transform: Translate { y: m.index < Media.index ? -win.barH : 0; Behavior on y { NumberAnimation { duration: 130 } } }
+            current: index === Media.index
+            title: modelData.name
+            note: playing ? (Player.paused ? "Paused" : "Playing") + (Player.artist ? "  ·  " + Player.artist : "") : ""
+            picture: modelData.picture
+            icon: playing ? (Player.paused ? "pause" : "play") : modelData.icon
+            onTapped: current ? Media.activate(index) : Media.select(index)
+        }
+    }
+    NowPlaying {
+        visible: Nav.onMedia && Player.music
+        anchors.right: parent.right
+        anchors.rightMargin: Units.px(4)
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Units.px(10)
+        width: Math.min(parent.width - Units.px(8), Units.px(90))
+    }
+
     // --- the sections
     Item {
         id: bar
@@ -184,11 +217,12 @@ Window {
         height: win.barH
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Repeater {
-            model: Library.systemCount + 1
+            model: Nav.firstSystem + Library.systemCount
             delegate: Item {
                 id: sec
                 required property int index
-                readonly property var sys: index > 0 ? (Nav.systems.revision, Library.systemCount, Nav.systems.get(index - 1)) : ({})
+                readonly property var kindOf: index > 0 && index < Nav.firstSystem ? Media.kinds[index - 1] || null : null
+                readonly property var sys: index >= Nav.firstSystem ? (Nav.systems.revision, Library.systemCount, Nav.systems.get(index - Nav.firstSystem)) : ({})
                 readonly property bool current: index === Nav.section
                 readonly property bool near: Math.abs(index - Nav.section) < 8 // the rest are off the screen
                 x: index * win.step
@@ -218,7 +252,7 @@ Window {
                         visible: !logo.ready
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: named ? Units.px(1.6) : (parent.height - height) / 2
-                        name: sec.index === 0 ? "menu" : sec.sys.icon || "gamepad"
+                        name: sec.index === 0 ? "menu" : sec.kindOf ? sec.kindOf.icon : sec.sys.icon || "gamepad"
                         color: sec.sys.kind === "favorites" ? Theme.favorite : Theme.accent
                         size: 6.4
                     }
@@ -249,7 +283,7 @@ Window {
         x: Math.max(Units.px(3), win.crossX - width / 2)
         y: win.barY + win.tile + Units.px(0.8)
         width: Math.min(implicitWidth, win.width * 0.6)
-        text: win.onSettings ? "Settings" : (Nav.system.fullName || "") + "  " + (Nav.gameIndex + 1) + "/" + Nav.gameCount
+        text: win.onSettings ? "Settings" : Nav.onMedia ? Media.title + (Media.rows.length ? "  " + (Media.index + 1) + "/" + Media.rows.length : "") : (Nav.system.fullName || "") + "  " + (Nav.gameIndex + 1) + "/" + Nav.gameCount
         size: 3
         font.bold: true
         color: Theme.accent
@@ -257,7 +291,7 @@ Window {
 
     // --- the selected game's art, on the right (below on square screens there is no room for it)
     Item {
-        visible: win.wide && !win.onSettings
+        visible: win.wide && win.onGames
         anchors.right: parent.right
         anchors.rightMargin: Units.px(4)
         y: games.selY
@@ -292,6 +326,9 @@ Window {
         anchors.margins: Units.px(2)
         hints: win.onSettings
             ? [{ key: "accept", text: "Open" }, { key: "back", text: "Games" }, { key: "menu", text: "Menu" }]
+            : Nav.onMedia ? [{ key: "accept", text: Media.kind === "photo" ? "Open" : "Play" }].concat(Player.music
+                ? [{ key: "favorite", text: Player.paused ? "Resume" : "Pause" }, { key: "nextSystem", text: "Track" }] : [])
+                .concat([{ key: "back", text: "Back" }, { key: "menu", text: "Menu" }])
             : [{ key: "accept", text: "Launch" }, { key: "favorite", text: Nav.game.favorite ? "Unfavorite" : "Favorite" },
                { key: "nextSystem", text: "Letter" }, { key: "menu", text: "Menu" }]
     }

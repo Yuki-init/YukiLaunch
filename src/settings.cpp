@@ -3,6 +3,7 @@
 #include "esdetheme.h"
 #include "input.h"
 #include "library.h"
+#include "media.h"
 #include "nav.h"
 
 #include <QDir>
@@ -27,6 +28,7 @@ static const QList<TopPage> &topPages()
         {S("screens"), S("Screens"), S("One or two screens, and which one YukiLaunch uses.")},
         {S("controls"), S("Controls"), S("Which button confirms, where A is, and scrolling speed.")},
         {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
+        {S("media"), S("Music, videos and photos"), S("Their folders, and how they play.")},
         {S("emulators"), S("Emulators"), S("The emulator each system starts its games with.")},
         {S("about"), S("About"), S("Version, files and resetting the settings.")},
     };
@@ -359,6 +361,21 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << count;
         rows << simple(SettingRow::Action, S("reload"), S("Reload games"), S("Looks for new and removed games."));
 
+    } else if (f.page == u"media") {
+        const QString now = S("Now: ");
+        rows << folder(S("media/music_dir"), S("Music folder"), S("Your Music folder"),
+                       S("Music shows in the menu once there is some. ") + now + shortPath(Media::folder(S("music"))));
+        rows << folder(S("media/video_dir"), S("Videos folder"), S("Your Videos folder"),
+                       S("Videos show in the menu once there are some. ") + now + shortPath(Media::folder(S("video"))));
+        rows << folder(S("media/photo_dir"), S("Photos folder"), S("Your Pictures folder"),
+                       S("Photos show in the menu once there are some. ") + now + shortPath(Media::folder(S("photo"))));
+        rows << toggle(S("media/music_in_games"), S("Music during games"), false, S("Off pauses the music while a game runs."));
+        SettingRow slide = choice(S("media/slide_seconds"), S("Slideshow speed"),
+                                  {{S("3"), S("3 seconds")}, {S("5"), S("5 seconds")}, {S("10"), S("10 seconds")}, {S("30"), S("30 seconds")}},
+                                  S("5"), S("How long a slideshow shows each photo."));
+        slide.ordered = true;
+        rows << slide;
+
     } else if (f.page == u"emulators") {
         for (const System &s : lib->realSystems()) {
             if (s.def.commands.size() < 2)
@@ -608,7 +625,8 @@ void Settings::activate(int index)
         if (dir.isEmpty()) {
             const Library *lib = Library::instance();
             dir = r.id == u"library/rom_dir" ? lib->romDirectory() : r.id == u"library/media_dir" ? lib->mediaDirectory()
-                : r.id == u"esde/home" ? lib->esdeHome() : QDir::homePath();
+                : r.id == u"esde/home" ? lib->esdeHome()
+                : r.id.startsWith(u"media/") ? Media::folder(r.id.mid(6).chopped(4)) : QDir::homePath();
         }
         dir = esde::expandHome(dir);
         push(Frame{S("folder"), r, QFileInfo(dir).isDir() ? QDir::cleanPath(dir) : QDir::homePath(), 0});

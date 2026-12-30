@@ -16,6 +16,8 @@ cat > "$tmp/ES-DE/themes/tiny/capabilities.xml" <<'X'
 X
 mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here/../layouts/cross" "$tmp/data/yukilaunch/layouts/cross"
 echo '<theme><view name="system"><text name="t"><text>tiny</text></text></view></theme>' > "$tmp/ES-DE/themes/tiny/theme.xml"
+export HOME="$tmp/home" YUKILAUNCH_MPV_ARGS="--ao=null --vo=null" # not this user's music, and no sound or window
+mkdir -p "$HOME"
 export QT_FORCE_STDERR_LOGGING=1 XDG_DATA_HOME="$tmp/data" QT_QUICK_BACKEND=software ESDE_RESOURCES_DIR=/nonexistent
 
 # run NAME PAGE ACTIONS [args...]: output in $tmp/NAME.log, settings in $tmp/NAME/yukilaunch/config.ini
@@ -50,6 +52,30 @@ run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
+# media: tracks of ten seconds of silence, one of them as a "video"; a game that runs for a second and a half
+mkdir -p "$tmp/m/Music/Album" "$tmp/m/Videos" "$tmp/m/Photos" "$tmp/mES"; cp -r "$tmp/ES-DE/." "$tmp/mES"
+python3 - "$tmp/m" <<'P'
+import sys, wave
+for f in ("Music/Album/1 one.wav", "Music/Album/2 two.wav", "Music/three.wav", "Videos/clip.mp4"):
+    w = wave.open(open(sys.argv[1] + "/" + f, "wb"), "wb"); w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(bytes(640000 if "clip" in f else 160000)); w.close()
+P
+cp "$here/../assets/icons/star.svg" "$tmp/m/Photos/not-a-photo.svg"
+find "$here/fixtures/ES-DE/downloaded_media" -name '*.png' | head -2 | while read -r f; do cp "$f" "$tmp/m/Photos/$(basename "$(dirname "$f")")$(basename "$f")"; done
+printf '#!/bin/sh\nsleep 1.5\n' > "$tmp/game.sh"; chmod +x "$tmp/game.sh"
+sed -i "s|<rule type=\"systempath\"><entry>echo<|<rule type=\"staticpath\"><entry>$tmp/game.sh<|" "$tmp/mES/custom_systems/es_find_rules.xml"
+med() { # med NAME ACTIONS args
+    local name=$1 actions=$2; shift 2
+    XDG_CONFIG_HOME="$tmp/$name" XDG_DATA_HOME="$tmp/d$name" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/mES" \
+        --rom-dir "$here/fixtures/ROMs" --set media/music_dir="$tmp/m/Music" --set media/video_dir="$tmp/m/Videos" --set media/photo_dir="$tmp/m/Photos" \
+        --actions "$actions" "$@" > "$tmp/$name.log" 2>&1
+    echo "exit $?" >> "$tmp/$name.log"
+}
+if command -v mpv > /dev/null; then
+    med mmusic "down,accept,down,accept,${wait10}nextSystem,${wait10}favorite,${wait10}favorite,${wait10}back,back" --view media:music &
+    med mgame "down,down,accept,${wait10}back,accept,accept,${wait10}${wait10}${wait10}${wait10}${wait10}none" --view media:music --system gba &
+    med mvideo "accept,${wait10}${wait10}right,${wait10}back,${wait10}${wait10}none" --view media:video &
+fi
+med mphoto "accept,right,pageDown,back,back,back" --view media:photo &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -84,6 +110,13 @@ ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: resta
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
+ok "photos: next, zoom, back out"              "log mphoto 'after accept:.*photo 1/2 x1' && log mphoto 'after right:.*photo 2/2 x1' && log mphoto 'after pageDown:.*x2' && ! tail -2 $tmp/mphoto.log | grep -q media="
+if command -v mpv > /dev/null; then
+    ok "music: folder, next, pause, resume, goes on" "log mmusic 'media=music/Album > 1 one playing=1 one' && grep -A3 'after nextSystem' $tmp/mmusic.log | grep -q '2 two' && log mmusic 'paused=2 two' && tail -2 $tmp/mmusic.log | grep -q 'view=systems.*playing=2 two'"
+    ok "video: starts, and back returns"      "log mvideo 'video ended (exit 0)' && tail -2 $tmp/mvideo.log | grep -q 'media=video/Videos > clip'"
+    ok "music pauses for a game and goes on"  "log mgame 'game ended' && log mgame 'paused=three' && tail -2 $tmp/mgame.log | grep -q 'playing=three'"
+    ok "no mpv is left behind"                "! pgrep -f 'input-ipc-server=.*--ao=null --vo=null' > /dev/null"
+fi
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

@@ -2,6 +2,8 @@
 #include "config.h"
 #include "launcher.h"
 #include "library.h"
+#include "media.h"
+#include "player.h"
 #include "settings.h"
 
 #include <QDateTime>
@@ -168,6 +170,13 @@ Nav::Nav() : m_systems(new SystemModel(this)), m_games(new GameModel(this))
 {
     connect(Library::instance(), &Library::changed, this, &Nav::sync);
     connect(this, &Nav::systemIndexChanged, this, &Nav::sectionChanged);
+    connect(Media::instance(), &Media::kindsChanged, this, [this] {
+        m_onMedia = -1; // the sections moved
+        emit sectionsChanged();
+        emit sectionChanged();
+        if (m_menuOpen)
+            openMenu();
+    });
     m_toastTimer.setSingleShot(true);
     connect(&m_toastTimer, &QTimer::timeout, this, [this] {
         m_toast.clear();
@@ -376,11 +385,15 @@ void Nav::launchGame(int index)
 
 void Nav::action(const QString &a)
 {
+    if (Player::instance()->video())
+        return Player::instance()->videoAction(a);
     if (Launcher::instance()->busy())
         return;
 
     if (Settings::instance()->isOpen())
         return Settings::instance()->action(a);
+    if (!m_menuOpen && (Media::instance()->isOpen() || !Media::instance()->photo().isEmpty()))
+        return Media::instance()->action(a);
     if (m_menuOpen) {
         const int n = int(m_menuItems.size());
         if (a == u"up" || a == u"left")
@@ -457,6 +470,7 @@ void Nav::setCross(bool c)
         return;
     m_cross = c;
     m_onSettings = false;
+    m_onMedia = -1;
     if (c)
         openSystem(m_systemIndex); // the games are always in view
     emit layoutChanged();
@@ -468,13 +482,21 @@ QVariantList Nav::settingsPages() const
     return Settings::pageList();
 }
 
+int Nav::firstSystem() const
+{
+    return 1 + int(Media::instance()->kinds().size());
+}
+
 void Nav::selectSection(int section)
 {
-    const int n = Library::instance()->systemCount() + 1;
+    const int n = firstSystem() + Library::instance()->systemCount();
     section = ((section % n) + n) % n;
     m_onSettings = section == 0;
-    if (section > 0)
-        selectSystem(section - 1);
+    m_onMedia = section > 0 && section < firstSystem() ? section - 1 : -1;
+    if (m_onMedia >= 0)
+        Media::instance()->browse(Media::instance()->kindIds().at(m_onMedia));
+    else if (section > 0)
+        selectSystem(section - firstSystem());
     emit sectionChanged();
 }
 
@@ -495,7 +517,7 @@ void Nav::crossAction(const QString &a)
     if (a == u"right")
         return selectSection(section() + 1);
     if (a == u"systems") // there and back
-        return selectSection(m_onSettings ? m_systemIndex + 1 : 0);
+        return selectSection(m_onSettings ? firstSystem() + m_systemIndex : 0);
     if (m_onSettings) {
         const int n = int(settingsPages().size());
         if (a == u"up" || a == u"down") {
@@ -504,9 +526,14 @@ void Nav::crossAction(const QString &a)
         } else if (a == u"accept") {
             activateSettingsRow(m_settingsRow);
         } else if (a == u"back") {
-            selectSection(m_systemIndex + 1);
+            selectSection(firstSystem() + m_systemIndex);
         }
         return;
+    }
+    if (m_onMedia >= 0) {
+        if (a == u"back" && Media::instance()->atTop())
+            return selectSection(firstSystem() + m_systemIndex);
+        return Media::instance()->action(a);
     }
     if (a == u"up" || a == u"down")
         moveGame(a == u"up" ? -1 : 1, true);
@@ -539,9 +566,18 @@ void Nav::openMenu()
         m_menuItems << QVariantMap{{QStringLiteral("id"), QLatin1String(id)}, {QStringLiteral("text"), text}};
     };
     const int id = currentGameId();
-    if (m_view == u"games" && !m_onSettings && id >= 0)
+    if (m_view == u"games" && !m_onSettings && m_onMedia < 0 && id >= 0)
         add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
                                                                : QStringLiteral("Add to favorites"));
+    if (Player::instance()->music()) {
+        add("pause", Player::instance()->paused() ? QStringLiteral("Play music") : QStringLiteral("Pause music"));
+        add("next", QStringLiteral("Next track"));
+        add("stop", QStringLiteral("Stop music"));
+    }
+    if (m_onMedia < 0)
+        for (const QVariant &k : Media::instance()->kinds())
+            m_menuItems << QVariantMap{{QStringLiteral("id"), QString(QStringLiteral("media:") + k.toMap().value(QStringLiteral("id")).toString())},
+                                       {QStringLiteral("text"), k.toMap().value(QStringLiteral("label"))}};
     if (m_dual)
         add("swap", QStringLiteral("Swap screens"));
     add("settings", QStringLiteral("Settings"));
@@ -572,6 +608,18 @@ void Nav::activateMenu(int index)
         action(QStringLiteral("favorite"));
     } else if (id == u"settings") {
         Settings::instance()->open();
+    } else if (id.startsWith(u"media:")) {
+        const QString kind = id.section(u':', 1);
+        if (m_cross)
+            selectSection(1 + int(Media::instance()->kindIds().indexOf(kind)));
+        else
+            Media::instance()->openPage(kind);
+    } else if (id == u"pause") {
+        Player::instance()->togglePause();
+    } else if (id == u"next") {
+        Player::instance()->next();
+    } else if (id == u"stop") {
+        Player::instance()->stop();
     } else if (id == u"swap") {
         emit swapScreensRequested();
     } else if (id == u"reload") {
@@ -599,7 +647,9 @@ void Nav::start(const QString &view, const QString &system, int game)
     }
     if (game >= 0)
         setGame(game);
-    if (view == u"games")
+    if (view.startsWith(u"media:"))
+        m_cross ? selectSection(1 + int(Media::instance()->kindIds().indexOf(view.section(u':', 1)))) : Media::instance()->openPage(view.section(u':', 1));
+    else if (view == u"games")
         openSystem(m_systemIndex);
     else if (view.startsWith(u"settings"))
         Settings::instance()->open(view.section(u':', 1));

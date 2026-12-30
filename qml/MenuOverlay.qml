@@ -1,10 +1,11 @@
 import QtQuick
 
-// The menu, and the settings over it. A theme that replaces a whole screen gets both with this one component.
+// The menu, the settings, and the media pages. A theme that replaces a whole screen gets them all with this one component.
 Item {
     anchors.fill: parent
     Rectangle {
         id: overlay
+        z: 1
         anchors.fill: parent
         color: Theme.shade
         visible: opacity > 0
@@ -52,7 +53,18 @@ Item {
             }
         }
     }
+    Loader { // under the menu: Start works from here too
+        anchors.fill: parent
+        active: Media.open
+        sourceComponent: MediaPage {}
+    }
+    Loader {
+        anchors.fill: parent
+        active: Media.photo !== ""
+        sourceComponent: PhotoView {}
+    }
     Loader { // only in memory while it is open
+        z: 2
         anchors.fill: parent
         active: Settings.open
         sourceComponent: SettingsPage {}

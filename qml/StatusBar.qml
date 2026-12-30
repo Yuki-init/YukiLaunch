@@ -2,6 +2,13 @@ import QtQuick
 
 Row {
     spacing: Units.px(2)
+    Icon {
+        visible: Player.music
+        anchors.verticalCenter: parent.verticalCenter
+        name: Player.paused ? "pause" : "music"
+        color: Theme.accent
+        size: 3.6
+    }
     YText {
         anchors.verticalCenter: parent.verticalCenter
         text: Device.time

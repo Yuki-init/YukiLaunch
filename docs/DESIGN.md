@@ -84,6 +84,18 @@ Differences from ES-DE today:
 - No scraper: use ES-DE, or `teknix-scrape`.
 - No video previews.
 
+## Music, videos and photos
+
+`src/media.*` browses the user's Music, Videos and Pictures folders (`[media]` can name others). A kind is in the menu,
+and is a section of the cross, only while its folder has something in it. Any layout gets the pages through
+`MenuOverlay`; a layout can also show `Media.rows` itself, as the cross does.
+
+`src/player.*` plays music and videos with mpv, an optional dependency, over its JSON socket: no player code in
+YukiLaunch, and nothing in memory while nothing plays. Music goes on under the launcher and pauses for a game unless
+`music_in_games` is on. A video gets the screen like a game; the pad works through YukiLaunch: confirm pauses, left and
+right 10 s, L1/R1 a minute, L2/R2 five, up and down the volume, X subtitles, Select the language, back stops and
+remembers the place. Photos: left and right, L1/R1 zoom, confirm for a slideshow.
+
 ## Themes
 
 `themes/` has the popular colour schemes (Catppuccin, Solarized, Gruvbox, Nord, Dracula and more), installed to
@@ -185,6 +197,13 @@ recent_count=50
 
 [emulators]
 ; <system>=<label of a command in es_systems.xml>, over ES-DE's choice for the system; a game's own still wins
+
+[media]
+music_dir=         ; empty: the user's Music, Videos and Pictures folders
+video_dir=
+photo_dir=
+music_in_games=false
+slide_seconds=5
 
 [esde]
 home=              ; ES-DE's data folder; empty: $ESDE_APPDATA_DIR, then ~/ES-DE

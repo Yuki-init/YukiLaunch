@@ -4,7 +4,7 @@ project(YukiLaunch VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Qml Xml Svg Concurrent)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Qml Xml Svg Concurrent Network)
 qt_standard_project_setup(REQUIRES 6.5)
 
 # Gamepad input through SDL3 (gamepad subsystem only, no SDL window). Without it: keyboard and touch.
@@ -35,6 +35,9 @@ set(YUKI_QML
     qml/GameDetails.qml
     qml/MenuOverlay.qml
     qml/SettingsPage.qml
+    qml/MediaPage.qml
+    qml/NowPlaying.qml
+    qml/PhotoView.qml
     qml/Toast.qml
     qml/LaunchOverlay.qml
     qml/StateOverlay.qml
@@ -70,6 +73,8 @@ qt_add_qml_module(yukilaunch
         src/library.h src/library.cpp
         src/nav.h src/nav.cpp
         src/settings.h src/settings.cpp
+        src/media.h src/media.cpp
+        src/player.h src/player.cpp
         src/launcher.h src/launcher.cpp
         src/input.h src/input.cpp
         src/device.h src/device.cpp
@@ -85,6 +90,13 @@ qt_add_qml_module(yukilaunch
         assets/icons/clock.svg
         assets/icons/gamepad.svg
         assets/icons/yuki.svg
+        assets/icons/music.svg
+        assets/icons/video.svg
+        assets/icons/photo.svg
+        assets/icons/folder.svg
+        assets/icons/shuffle.svg
+        assets/icons/pause.svg
+        assets/icons/play.svg
         assets/icons/cartridge.svg
         assets/icons/disc.svg
         assets/icons/handheld.svg
@@ -96,7 +108,7 @@ qt_add_qml_module(yukilaunch
 
 target_include_directories(yukilaunch PRIVATE src)
 target_compile_definitions(yukilaunch PRIVATE YUKI_VERSION="${PROJECT_VERSION}")
-target_link_libraries(yukilaunch PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::Xml Qt6::Concurrent)
+target_link_libraries(yukilaunch PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::Xml Qt6::Concurrent Qt6::Network)
 
 if(YUKI_GAMEPAD)
     find_package(SDL3 CONFIG REQUIRED)

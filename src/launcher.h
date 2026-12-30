@@ -25,6 +25,9 @@ public:
 
     void setDryRun(bool on) { m_dryRun = on; }
     void launch(int gameId);
+    // something else has the screen (a video): the windows go away and come back as for a game
+    void externalStarted(const QString &name);
+    void externalEnded();
     bool busy() const { return !m_state.isEmpty(); }
     QString state() const { return m_state; }
     QString gameName() const { return m_gameName; }

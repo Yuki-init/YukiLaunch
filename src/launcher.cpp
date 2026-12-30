@@ -64,6 +64,18 @@ void Launcher::launch(int gameId)
     QTimer::singleShot(350, this, [this, spec, gameId] { start(spec, gameId); });
 }
 
+void Launcher::externalStarted(const QString &name)
+{
+    m_gameName = name;
+    setState(QStringLiteral("running"));
+}
+
+void Launcher::externalEnded()
+{
+    if (!m_proc)
+        setState({});
+}
+
 void Launcher::start(const esde::LaunchSpec &spec, int gameId)
 {
     const QString log = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/launch.log");
