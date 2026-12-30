@@ -14,7 +14,7 @@ echo 'this is not QML' > "$tmp/data/yukilaunch/themes/Broken/Single.qml"
 cat > "$tmp/ES-DE/themes/tiny/capabilities.xml" <<'X'
 <themeCapabilities><variant name="list"><label language="en_US">Text list</label></variant><variant name="big"><label language="en_US">Big art</label></variant></themeCapabilities>
 X
-mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here/../layouts/cross" "$tmp/data/yukilaunch/layouts/cross"
+mkdir -p "$tmp/data/yukilaunch/layouts"; ln -s "$here"/../layouts/* "$tmp/data/yukilaunch/layouts/"
 echo '<theme><view name="system"><text name="t"><text>tiny</text></text></view></theme>' > "$tmp/ES-DE/themes/tiny/theme.xml"
 export QT_FORCE_STDERR_LOGGING=1 XDG_DATA_HOME="$tmp/data" QT_QUICK_BACKEND=software ESDE_RESOURCES_DIR=/nonexistent
 
@@ -37,7 +37,7 @@ seed auto '[input]\nlabels=auto\n'
 run scale :appearance "down,down,right,right,${wait10}down" &
 run clock :appearance down,down,down,accept &
 run theme :appearance "down,accept,down,accept,${wait10}up,down" &
-run estheme :appearance "accept,down,down,down,accept,${wait10}back,down,accept,down,down,accept,down,down,accept" &
+run estheme :appearance "accept,up,accept,${wait10}back,down,accept,down,down,accept,down,down,accept" &
 run file :appearance "down,down,right,${wait10}up" &
 run reset :controls favorite &
 run all :about up,accept,down,accept &
@@ -50,6 +50,9 @@ run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
+( XDG_CONFIG_HOME="$tmp/pocket" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rgds.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --set general/layout=pocket --system snes --actions left,right,accept,down,right,back,menu > "$tmp/pocket.log" 2>&1
+  echo "exit $?" >> "$tmp/pocket.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -84,6 +87,7 @@ ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: resta
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
+ok "pocket: two grids on two screens"          "log pocket 'after down: view=games system=snes game=Echo Valley' && log pocket 'after back: view=systems' && ! grep -q 'qml failed' $tmp/pocket.log"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

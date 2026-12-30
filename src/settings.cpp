@@ -206,7 +206,7 @@ static Choices layoutChoices()
 static SettingRow themeRow()
 {
     return choice(S("general/layout"), S("Theme"), layoutChoices(), S("yuki"),
-                  S("How the screens are arranged. With two screens, YukiLaunch's own is used."));
+                  S("How the screens are arranged. A theme made for one screen is not used on two, nor the other way round."));
 }
 
 static SettingRow colorsRow()
