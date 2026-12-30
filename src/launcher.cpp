@@ -83,6 +83,8 @@ void Launcher::start(const esde::LaunchSpec &spec, int gameId)
     p->setStandardOutputFile(log, QIODevice::Append);
     connect(p, &QProcess::started, this, [this, gameId] {
         setState(QStringLiteral("running"));
+        m_ran.start();
+        m_gamePath = Library::instance()->game(gameId).path;
         Library::instance()->markPlayed(gameId);
     });
     connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
@@ -93,7 +95,10 @@ void Launcher::start(const esde::LaunchSpec &spec, int gameId)
         p->deleteLater();
     });
     connect(p, &QProcess::finished, this, [this, p](int code, QProcess::ExitStatus status) {
-        qInfo("yukilaunch: game ended (%s %d)", status == QProcess::NormalExit ? "exit" : "crash", code);
+        const qint64 seconds = m_ran.isValid() ? m_ran.elapsed() / 1000 : 0;
+        qInfo("yukilaunch: game ended (%s %d) after %lld s", status == QProcess::NormalExit ? "exit" : "crash", code, seconds);
+        Library::instance()->addPlayTime(m_gamePath, seconds);
+        m_ran.invalidate();
         if (status == QProcess::CrashExit || (code != 0 && code != 1))
             Nav::instance()->showToast(QStringLiteral("The emulator stopped with an error (see launch.log)"));
         setState({});

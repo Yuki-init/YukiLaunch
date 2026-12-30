@@ -50,6 +50,14 @@ run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
+# a real launch: the fixtures' emulator, here a two-second sleep; 3590 s from before make it an hour with those
+mkdir -p "$tmp/pt/yukilaunch" "$tmp/ptES"; cp -r "$tmp/ES-DE/." "$tmp/ptES"
+printf '#!/bin/sh\nsleep 2\n' > "$tmp/emu.sh"; chmod +x "$tmp/emu.sh"
+sed -i "s|<rule type=\"systempath\"><entry>echo<|<rule type=\"staticpath\"><entry>$tmp/emu.sh<|" "$tmp/ptES/custom_systems/es_find_rules.xml"
+echo "{\"played\":{\"$here/fixtures/ROMs/gba/Saltwind.gba\":{\"count\":4,\"last\":1700000000000,\"seconds\":3598}}}" > "$tmp/pt/yukilaunch/state.json"
+( XDG_DATA_HOME="$tmp/pt" XDG_CONFIG_HOME="$tmp/playtime" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 6 "$bin" --esde-home "$tmp/ptES" \
+    --rom-dir "$here/fixtures/ROMs" --view games --system gba --game 3 --actions "accept,$(printf 'none,%.0s' $(seq 45))" > "$tmp/playtime.log" 2>&1
+  echo "exit $?" >> "$tmp/playtime.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -84,6 +92,7 @@ ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: resta
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
 ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
+ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

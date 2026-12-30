@@ -250,6 +250,7 @@ QVariantMap Nav::game() const
         {QStringLiteral("rating"), g.rating},
         {QStringLiteral("favorite"), g.favorite},
         {QStringLiteral("playCount"), g.playCount},
+        {QStringLiteral("playTime"), Library::duration(g.seconds)},
         {QStringLiteral("lastPlayed"), last},
         {QStringLiteral("lastPlayedMs"), g.lastPlayed},
         {QStringLiteral("releasedMs"), g.released},

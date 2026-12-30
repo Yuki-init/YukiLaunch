@@ -232,8 +232,9 @@ void Library::apply(ScanResult &&r)
         if (auto f = m_favState.constFind(g.path); f != m_favState.constEnd())
             g.favorite = *f;
         if (auto p = m_playState.constFind(g.path); p != m_playState.constEnd()) {
-            g.playCount = std::max(g.esdePlayCount, p->first);
-            g.lastPlayed = std::max(g.esdeLastPlayed, p->second);
+            g.playCount = std::max(g.esdePlayCount, p->count);
+            g.lastPlayed = std::max(g.esdeLastPlayed, p->last);
+            g.seconds = p->seconds;
         }
     }
     qInfo("yukilaunch: %lld systems, %lld games (ROMs %s, ES-DE %s)", qlonglong(m_real.size()), qlonglong(m_games.size()),
@@ -336,9 +337,35 @@ void Library::markPlayed(int id)
     Game &g = m_games[id];
     g.playCount += 1;
     g.lastPlayed = QDateTime::currentMSecsSinceEpoch();
-    m_playState.insert(g.path, {g.playCount, g.lastPlayed});
+    m_playState.insert(g.path, {g.playCount, g.lastPlayed, g.seconds});
     saveState();
     rebuild();
+}
+
+// By path: the games may have been scanned again while one was running.
+void Library::addPlayTime(const QString &path, qint64 seconds)
+{
+    if (seconds <= 0)
+        return;
+    Played &p = m_playState[path];
+    p.seconds += seconds;
+    for (Game &g : m_games)
+        if (g.path == path)
+            g.seconds = p.seconds;
+    saveState();
+    emit changed();
+}
+
+QString Library::duration(qint64 seconds)
+{
+    const qint64 min = seconds / 60;
+    if (min < 1)
+        return {};
+    if (min < 60)
+        return QStringLiteral("%1 min").arg(min);
+    if (min % 60 == 0 || min >= 100 * 60)
+        return QStringLiteral("%1 h").arg(min / 60);
+    return QStringLiteral("%1 h %2 min").arg(min / 60).arg(min % 60);
 }
 
 bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
@@ -394,7 +421,8 @@ void Library::loadState()
     for (auto it = played.begin(); it != played.end(); ++it) {
         const QJsonObject p = it.value().toObject();
         m_playState.insert(it.key(), {p.value(QStringLiteral("count")).toInt(),
-                                      qint64(p.value(QStringLiteral("last")).toDouble())});
+                                      qint64(p.value(QStringLiteral("last")).toDouble()),
+                                      qint64(p.value(QStringLiteral("seconds")).toDouble())});
     }
 }
 
@@ -404,7 +432,8 @@ void Library::saveState() const
     for (auto it = m_favState.begin(); it != m_favState.end(); ++it)
         favs.insert(it.key(), it.value());
     for (auto it = m_playState.begin(); it != m_playState.end(); ++it)
-        played.insert(it.key(), QJsonObject{{QStringLiteral("count"), it->first}, {QStringLiteral("last"), double(it->second)}});
+        played.insert(it.key(), QJsonObject{{QStringLiteral("count"), it->count}, {QStringLiteral("last"), double(it->last)},
+                                             {QStringLiteral("seconds"), double(it->seconds)}});
     const QString file = stateFile();
     QDir().mkpath(QFileInfo(file).absolutePath());
     QSaveFile f(file);

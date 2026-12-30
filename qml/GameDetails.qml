@@ -71,6 +71,7 @@ Item {
             YText {
                 width: parent.width
                 text: d.g.playCount > 0 ? "Played " + d.g.playCount + (d.g.playCount === 1 ? " time" : " times")
+                                          + (d.g.playTime ? ", " + d.g.playTime : "")
                                           + (d.g.lastPlayed ? ", last " + d.g.lastPlayed : "") : ""
                 visible: text !== ""
                 size: 3

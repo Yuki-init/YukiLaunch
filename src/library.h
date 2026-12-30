@@ -23,6 +23,7 @@ struct Game
     bool favorite = false, esdeFavorite = false;
     int playCount = 0, esdePlayCount = 0;
     qint64 lastPlayed = 0, esdeLastPlayed = 0;
+    qint64 seconds = 0; // played, from YukiLaunch
     QHash<QString, QString> media; // type (covers, screenshots, ...) -> absolute file
 };
 
@@ -74,6 +75,8 @@ public:
 
     void setFavorite(int id, bool on);
     void markPlayed(int id);
+    void addPlayTime(const QString &path, qint64 seconds);
+    static QString duration(qint64 seconds); // "3 h 20 min", empty under a minute
     bool launchSpec(int id, esde::LaunchSpec *out, QString *error) const;
 
 signals:
@@ -100,5 +103,6 @@ private:
     QFutureWatcher<ScanResult> *m_watcher = nullptr;
 
     QHash<QString, bool> m_favState;                 // path -> favourite, where the user changed it here
-    QHash<QString, QPair<int, qint64>> m_playState;  // path -> (count, last played)
+    struct Played { int count = 0; qint64 last = 0, seconds = 0; };
+    QHash<QString, Played> m_playState;              // by path
 };
