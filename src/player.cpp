@@ -264,8 +264,12 @@ void Player::videoAction(const QString &a)
         send({QStringLiteral("osd-msg-bar"), QStringLiteral("cycle"), QStringLiteral("sub")});
     else if (a == u"systems")
         send({QStringLiteral("osd-msg-bar"), QStringLiteral("cycle"), QStringLiteral("audio")});
-    else if (a == u"back" || a == u"menu")
-        send({QStringLiteral("quit-watch-later")}); // goes on from here next time
+    else if (a == u"back" || a == u"menu") {
+        if (m_socket.state() == QLocalSocket::ConnectedState)
+            send({QStringLiteral("quit-watch-later")}); // goes on from here next time
+        else if (m_proc)
+            m_proc->terminate(); // never got that far: the way out must work anyway
+    }
 }
 
 void Player::togglePause()
