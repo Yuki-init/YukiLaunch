@@ -198,15 +198,14 @@ int Nav::currentGameId() const
 void Nav::sync()
 {
     const Library *lib = Library::instance();
-    const QString sysName = m_systems->rowCount() > m_systemIndex && m_systemIndex >= 0
-                              ? m_systems->data(m_systems->index(m_systemIndex), SystemModel::NameRole).toString()
-                              : QString();
+    const QString sysName = m_systemName; // the list is the new one already: the index says nothing about the old one
     const int gameId = currentGameId();
     m_systems->reset();
     int si = sysName.isEmpty() ? -1 : lib->indexOfSystem(sysName);
     if (si < 0)
-        si = std::clamp(m_systemIndex, 0, std::max(0, lib->systemCount() - 1));
+        si = std::clamp(sysName.isEmpty() ? lib->groupedFirst() : m_systemIndex, 0, std::max(0, lib->systemCount() - 1)); // start on games, not on tools
     m_systemIndex = si;
+    m_systemName = si < lib->systemCount() ? lib->system(si).def.name : QString();
     m_games->setIds(lib->systemCount() ? lib->system(si).games : QList<int>{});
     const qsizetype gi = m_games->ids().indexOf(gameId);
     m_gameIndex = gi >= 0 ? int(gi) : std::clamp(m_gameIndex, 0, std::max(0, gameCount() - 1));
@@ -299,6 +298,7 @@ void Nav::setSystem(int index, bool keepView)
     if (const int id = currentGameId(); id >= 0 && m_systemIndex < n)
         m_lastGame.insert(lib->system(m_systemIndex).def.name, id);
     m_systemIndex = index;
+    m_systemName = Library::instance()->system(index).def.name;
     const System &s = lib->system(index);
     m_games->setIds(s.games);
     const qsizetype gi = m_games->ids().indexOf(m_lastGame.value(s.def.name, -1));

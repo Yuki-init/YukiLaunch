@@ -70,6 +70,7 @@ public:
 
     const System &system(int i) const { return m_systems.at(i); }
     int indexOfSystem(const QString &name) const;
+    int groupedFirst() const { return m_first; } // how many of tools, ports and emulators lead the list
     const System *realSystem(const QString &name) const;
     const QList<System> &realSystems() const { return m_real; }
     // Whether a system's launch command has its emulator (and core) installed.
@@ -116,6 +117,7 @@ private:
     QFutureWatcher<ScanResult> *m_watcher = nullptr;
 
     int m_visible = 0;
+    int m_first = 0;
 
     // by path, where the user changed them here
     QHash<QString, bool> m_favState, m_hideState;

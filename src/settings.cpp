@@ -435,6 +435,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << choice(S("library/favorites_first"), S("Favorites first"), sameAsEsde(), {}, S("Lists favorites above a system's other games."));
         rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games hidden here (Start, Game options) or in ES-DE."));
         rows << toggle(S("library/group_discs"), S("Show multi-disc games once"), true, S("Off lists every disc by itself. Your files stay as they are either way."));
+        rows << toggle(S("library/apps_first"), S("Tools, ports and emulators first"), true, S("Keeps them together at the start of the systems. Off lists them by name."));
         rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));
         rows << toggle(S("library/show_recent"), S("Recently played list"), true, S("Shows the games you played last, next to the systems."));
         rows << toggle(S("library/show_most_played"), S("Most played list"), false, S("Shows the games you spent the most time in."));

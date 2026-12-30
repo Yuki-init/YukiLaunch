@@ -215,7 +215,7 @@ QString Library::homeSetting() const
 void Library::settingChanged(const QString &key)
 {
     if (key == u"library/show_favorites" || key == u"library/show_recent" || key == u"library/recent_count" || key == u"library/sort"
-        || key == u"library/show_most_played" || key == u"library/show_collections") {
+        || key == u"library/apps_first" || key == u"library/show_most_played" || key == u"library/show_collections") {
         rebuild();
         return;
     }
@@ -409,6 +409,15 @@ void Library::rebuild()
         }
     }
     m_systems << m_real;
+    // What is no console, together at the very start, in this order.
+    m_first = 0;
+    if (cfg->flag(QStringLiteral("library/apps_first"), true))
+        for (const QString &name : {QStringLiteral("tools"), QStringLiteral("ports"), QStringLiteral("emulators")})
+            for (int i = m_first; i < m_systems.size(); ++i)
+                if (m_systems[i].kind == System::Real && m_systems[i].def.name == name) {
+                    m_systems.move(i, m_first++);
+                    break;
+                }
     emit changed();
 }
 

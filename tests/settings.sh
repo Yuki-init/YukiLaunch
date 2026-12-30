@@ -45,12 +45,12 @@ run reset :controls favorite &
 run all :about up,accept,down,accept &
 run keep :about up,accept,accept &
 run romdir :library "accept,accept,${wait10}down" &
-run recent :library "down,down,down,down,down,down,down,right" &
+run recent :library "down,down,down,down,down,down,down,down,right" &
 run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
 run oldes :esde "down,down" &
 ( XDG_CONFIG_HOME="$tmp/cross" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
-    --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
+    --rom-dir "$here/fixtures/ROMs" --system snes --actions down,nextSystem,left,left,left,left,left,left,down,accept,back,back,menu > "$tmp/cross.log" 2>&1
   echo "exit $?" >> "$tmp/cross.log" ) &
 # media: tracks of ten seconds of silence, one of them as a "video"; a game that runs for a second and a half
 mkdir -p "$tmp/m/Music/Album" "$tmp/m/Videos" "$tmp/m/Photos" "$tmp/mES"; cp -r "$tmp/ES-DE/." "$tmp/mES"
@@ -165,6 +165,13 @@ gamemenu mdfolder mgmES rg35xxh "none,accept,$wait10${wait10}none" --rom-dir "$t
 gamemenu mdpick mgmES rg35xxh "none,menu,down,accept,right,right,none,back,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
 printf '#!/bin/bash\necho "args $*"; sleep 2\n' > "$tmp/bin/third"; chmod +x "$tmp/bin/third"; sed -i "s|bin/other|bin/third|" "$tmp/mgoES/custom_systems/es_find_rules.xml"
 gamemenu mdother mgoES rg35xxh "none,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
+# tools, ports and emulators lead the list; it still starts on the first of the others
+cp -r "$tmp/ES-DE" "$tmp/apES"; mkdir -p "$tmp/apROMs"/{tools,ports,emulators,snes,atari2600}; touch "$tmp/apROMs"/{tools/T,ports/P,emulators/E}.sh "$tmp/apROMs/snes/S.sfc" "$tmp/apROMs/atari2600/A.sfc"
+{ echo '<systemList>'; for n in emulators:Emulators:.sh ports:Ports:.sh snes:SNES:.sfc atari2600:Atari:.sfc tools:Tools:.sh; do IFS=: read -r a b c <<< "$n"
+  echo "<system><name>$a</name><fullname>$b</fullname><path>%ROMPATH%/$a</path><extension>$c</extension><command>echo %ROM%</command></system>"; done; echo '</systemList>'; } > "$tmp/apES/custom_systems/es_systems.xml"
+apps() { local n=$1; shift; XDG_DATA_HOME="$tmp/d$n" XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/apES" --rom-dir "$tmp/apROMs" "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
+apps apon --actions none,left,left,left,left,right &
+apps apoff --set library/apps_first=false --actions none,right,right,right,right &
 SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
@@ -198,7 +205,7 @@ ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && l
 ok "one screen does not offer two"            "! has layout dual"
 ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
 ok "an old theme=es-de is now the layout"      "log oldes 'ES-DE theme .*tiny' && log oldes 'settings=Theme > Variant'"
-ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=5' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
+ok "cross: rows, letters and sections"         "log cross 'after down:.*game=Moss Knight section=6' && log cross 'after nextSystem:.*game=Aurora' && log cross 'after left:.*section=0'"
 ok "cross: settings open and close in place"   "log cross 'after accept:.*settings=Theme >' && log cross 'after back:.*section=1' && ! grep -q 'Single.qml failed' $tmp/cross.log"
 ok "photos: next, zoom, back out"              "log mphoto 'after accept:.*photo 1/2 x1' && log mphoto 'after right:.*photo 2/2 x1' && log mphoto 'after pageDown:.*x2' && ! tail -2 $tmp/mphoto.log | grep -q media="
 if command -v mpv > /dev/null; then
@@ -232,6 +239,10 @@ ok "discs: RetroArch gets a list named like disc 1" "ll mdlist 'psx/psx/Epic (US
 ok "discs: the menu below changes them and finds the restore point" "ll mdpanel 'did DISK_NEXT' && log mdpanel 'Restore point created'"
 ok "discs: a folder named like its list starts the list" "ll mdfolder 'Folder.m3u/Folder.m3u'"
 ok "discs: start with one of them, or disc 1 elsewhere" "ll mdpick 'mROMs/psx/Epic (USA) (Disc 2).cue' && grep -q 'Epic.*: 2' $tmp/dmdpick/yukilaunch/state.json && ll mdother 'args .*mROMs/psx/Epic (USA) (Disc 1).cue'"
+order() { grep -o 'system=[a-z0-9]*' "$tmp/$1.log" | cut -d= -f2 | tr '\n' ' '; }
+ok "tools, ports, emulators first, start on games" "[ \"\$(order apon)\" = 'atari2600 emulators ports tools snes tools ' ]"
+ok "after a game, still on the same system"    "tail -2 $tmp/playtime.log | grep -q 'system=gba game=Saltwind'"
+ok "or by name like the others"                "[ \"\$(order apoff)\" = 'atari2600 emulators ports snes tools ' ]"
 ok "systems that use both screens can be set"  "log two 'settings=Games that use both screens >' && grep -A3 'two_screens' $tmp/two/yukilaunch/config.ini | grep -q '=true$'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"

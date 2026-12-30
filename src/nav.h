@@ -166,6 +166,7 @@ private:
     GameModel *m_games;
     QString m_view = QStringLiteral("systems");
     int m_systemIndex = 0, m_gameIndex = 0;
+    QString m_systemName; // the selected one, to find it again when the list changes
     int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
     bool m_gameHorizontal = false;
     bool m_cross = false, m_onSettings = false;
