@@ -98,6 +98,7 @@ public:
     static Nav *create(QQmlEngine *, QJSEngine *);
 
     QString view() const { return m_view; }
+    int currentGameId() const; // -1: none
     int systemIndex() const { return m_systemIndex; }
     int gameIndex() const { return m_gameIndex; }
     QVariantMap system() const;
@@ -161,7 +162,6 @@ private:
     void toggleFavorite();
     void openMenu();
     void closeMenu();
-    int currentGameId() const;
 
     SystemModel *m_systems;
     GameModel *m_games;

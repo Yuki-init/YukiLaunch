@@ -7,7 +7,7 @@ Window {
     color: Theme.bg
     readonly property bool games: Nav.view === "games"
 
-    Background { anchors.fill: parent; backdrop: win.games ? (Nav.game.shot || "") : "" }
+    Background { anchors.fill: parent; inGames: win.games; backdrop: win.games ? (Nav.game.shot || "") : "" }
     StatusBar {
         anchors.right: parent.right
         anchors.top: parent.top

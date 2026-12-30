@@ -3,6 +3,7 @@
 #include "device.h"
 #include "esde.h"
 #include "esdetheme.h"
+#include "extras.h"
 #include "input.h"
 #include "launcher.h"
 #include "tintprovider.h"
@@ -16,6 +17,7 @@
 #include "windows.h"
 
 #include <QCommandLineParser>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlEngine>
 #include <QTextStream>
@@ -79,6 +81,7 @@ static int run(int argc, char *argv[])
     Nav *nav = Nav::instance();
     Launcher::instance()->setDryRun(p.isSet(dryOpt));
     Device::instance();
+    Extras::instance();
     Input *input = Input::instance();
     input->init();
     QObject::connect(input, &Input::action, nav, &Nav::action);
@@ -122,6 +125,8 @@ static int run(int argc, char *argv[])
                         << (m->photo().isEmpty() ? QString() : QStringLiteral(" photo %1/%2 x%3").arg(m->photoNumber()).arg(m->photoCount()).arg(m->zoom()));
                 if (const Player *pl = Player::instance(); pl->music())
                     out << (pl->paused() ? " paused=" : " playing=") << pl->title() << " by " << pl->artist();
+                if (const Extras *x = Extras::instance(); !x->picture().isEmpty() || !x->playing().isEmpty())
+                    out << " picture=" << x->picture().fileName() << " sound=" << QFileInfo(x->playing()).fileName();
                 if (const Search *s = Search::instance(); s->isOpen())
                     out << " search='" << s->query() << "' matches=" << s->total() << (s->onResults() ? " on results " : " on keys ")
                         << (s->onResults() ? s->index() : s->key());

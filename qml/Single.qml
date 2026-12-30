@@ -13,6 +13,7 @@ Window {
     Background {
         anchors.fill: parent
         visible: !EsTheme.active
+        inGames: Nav.view === "games"
         backdrop: Nav.view === "games" ? (Nav.game.shot || "") : ""
     }
     Loader { // an ES-DE theme, when general/theme is es-de

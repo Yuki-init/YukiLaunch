@@ -20,7 +20,7 @@ Window {
         Behavior on opacity { NumberAnimation { duration: 200 } }
         ArtImage {
             anchors.fill: parent
-            source: (Nav.game.media && Nav.game.media.fanart) || Nav.game.shot || ""
+            source: Extras.picture.toString() || (Nav.game.media && Nav.game.media.fanart) || Nav.game.shot || ""
             fillMode: Image.PreserveAspectCrop
             decodeScale: 0.5
         }

@@ -16,7 +16,7 @@ Window {
     Component.onCompleted: { Nav.gameColumns = 1; Nav.gameHorizontal = false }
     Binding { target: Nav; property: "systemColumns"; value: win.columns }
 
-    Background { anchors.fill: parent; backdrop: win.games ? (Nav.game.shot || "") : "" }
+    Background { anchors.fill: parent; inGames: win.games; backdrop: win.games ? (Nav.game.shot || "") : "" }
 
     Item {
         anchors.fill: parent

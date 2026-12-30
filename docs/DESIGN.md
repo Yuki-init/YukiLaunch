@@ -205,6 +205,7 @@ scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true
 logos=             ; folder of <system>.svg|png
 backdrop=          ; game art behind the list: true | false; empty: the theme's choice
+game_pictures=true ; there: a PSP or PS3 game's own picture, or fan art, over the screenshot
 
 [screens]
 layout=auto        ; auto | single | dual
@@ -246,6 +247,7 @@ music_dir=         ; empty: the user's Music, Videos and Pictures folders
 video_dir=
 photo_dir=
 music_in_games=false
+game_sounds=once   ; the selected game's sound (its own, or <media>/<system>/sounds/<name>.*): off | once | repeat
 slide_seconds=5
 
 [esde]
@@ -266,6 +268,8 @@ language=
 | `src/esde.*` | ES-DE files: systems, find rules, settings, gamelists, launch commands |
 | `src/discs.*` | games on several discs: `.m3u` files, names with "(Disc 1)" |
 | `src/makers.*` | the systems' manufacturers and years |
+| `src/gamefile.*` | the picture and sound inside PSP and PS3 games (.iso, .cso, .chd, .pbp, folders) |
+| `src/extras.*` | shows and plays them; copies in `~/.cache/yukilaunch/extras` |
 | `src/library.*` | scanning (worker thread), media matching, collections, state.json |
 | `src/nav.*` | view state, input actions, menu, system and game models |
 | `src/settings.*` | the settings menu: pages, rows, folder browser |

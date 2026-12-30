@@ -178,6 +178,17 @@ cp -r "$tmp/apES" "$tmp/mkES"; sed -i '/<.systemList>/d' "$tmp/mkES/custom_syste
 maker() { local n=$1; shift; XDG_DATA_HOME="$tmp/d$n" XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/mkES" --rom-dir "$tmp/mkROMs" "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
 maker mkall --actions none,right,right,right,right,right,right,right,right &
 maker mkjump --actions none,pageDown,pageDown,pageDown,pageDown,pageDown,pageUp,right,pageUp &
+# pictures and sounds from PSP games
+mkdir -p "$tmp/psROMs/psp" "$tmp/psES/custom_systems" "$tmp/psES/downloaded_media/psp/fanart"; python3 "$here/pspgames.py" "$tmp/psROMs/psp"; cp "$tmp/psROMs/psp/want.png" "$tmp/psES/downloaded_media/psp/fanart/4.png"
+command -v chdman > /dev/null && chdman createdvd -i "$tmp/psROMs/psp/1.iso" -o "$tmp/psROMs/psp/5.chd" > /dev/null 2>&1
+echo '<systemList><system><name>psp</name><fullname>PSP</fullname><path>%ROMPATH%/psp</path><extension>.iso .cso .pbp .chd</extension><command>echo %ROM%</command></system></systemList>' > "$tmp/psES/custom_systems/es_systems.xml"
+wait30=$wait10$wait10$wait10
+psp() { local n=$1; shift; XDG_CACHE_HOME="$tmp/c$n" XDG_DATA_HOME="$tmp/d$n" XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/psES" --rom-dir "$tmp/psROMs" --view games --system psp "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
+psp pspall --actions "${wait30}menu,back,${wait30}down,${wait30}down,${wait30}down,${wait30}down,${wait30}back" &
+mkdir -p "$tmp/dpspcross/yukilaunch"; ln -s "$here/../layouts" "$tmp/dpspcross/yukilaunch/layouts"
+psp pspcross --set general/layout=cross --actions "${wait30}left,none" &
+psp pspback --set general/backdrop=false --actions "${wait30}none" &
+psp pspoff --set general/game_pictures=false --set media/game_sounds=off --actions "${wait30}none" &
 SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
@@ -248,6 +259,17 @@ ok "discs: start with one of them, or disc 1 elsewhere" "ll mdpick 'mROMs/psx/Ep
 order() { grep -o 'system=[a-z0-9]*' "$tmp/$1.log" | cut -d= -f2 | tr '\n' ' '; }
 ok "tools, ports, emulators first, start on games" "[ \"\$(order apon)\" = 'atari2600 emulators ports tools snes tools ' ]"
 ok "after a game, still on the same system"    "tail -2 $tmp/playtime.log | grep -q 'system=gba game=Saltwind'"
+ps() { grep "^after $2" "$tmp/$1.log" | tail -1; }
+same() { local n; [ "$(cat "$tmp"/cpspall/yukilaunch/extras/*.png | md5sum)" = "$(for n in $(ls "$tmp"/cpspall/yukilaunch/extras/*.png); do cat "$tmp/psROMs/psp/want.png"; done | md5sum)" ]; }
+np=$(ls "$tmp"/psROMs/psp/*.{iso,cso,pbp,chd} 2> /dev/null | wc -l)
+ok "games' pictures: iso, cso, pbp (chd)"      "same && [ \$(ls $tmp/cpspall/yukilaunch/extras/*.png | wc -l) = \$((np - 1)) ] && [ \$(ls $tmp/cpspall/yukilaunch/extras/*.none | wc -l) = 1 ] && cmp \$(ls $tmp/cpspall/yukilaunch/extras/*.at3 | head -1) $tmp/psROMs/psp/want.wav"
+ok "fan art where the game has no picture"     "grep -q 'game=4 picture=4.png sound=\$' $tmp/pspall.log"
+ok "no pictures or sounds when turned off"     "! grep -q 'picture=' $tmp/pspoff.log && ! grep -q 'picture=.*png' $tmp/pspback.log && grep -q 'exit 0' $tmp/pspback.log && [ ! -e $tmp/cpspoff/yukilaunch/extras ]"
+ok "cross: only while on the game"             "grep -q 'after none:.*section=.*picture=.*png' $tmp/pspcross.log && ps pspcross none | grep -q 'section=.*picture=.* sound=\$' && ! grep -q 'GamePicture\|Single.qml failed' $tmp/pspcross.log"
+if command -v mpv > /dev/null; then
+    ok "games' sounds play, and stop for a menu" "grep -B1 -m1 'after menu' $tmp/pspall.log | head -1 | grep -q 'game=1 .*sound=.*at3' && grep -m1 'after menu' $tmp/pspall.log | grep -q 'sound=\$'"
+    ok "and stop when leaving the games"       "ps pspall back | grep -vq 'sound=.*at3'"
+fi
 ok "systems by maker, oldest first, unknown last" "[ \"\$(order mkall)\" = 'mame atari2600 nes snes gba psx ps2 scummvm tools ' ]"
 ok "L and R jump from maker to maker"          "[ \"\$(order mkjump)\" = 'mame atari2600 nes psx scummvm tools scummvm tools scummvm ' ]"
 ok "or by name like the others"                "[ \"\$(order apoff)\" = 'atari2600 emulators ports snes tools ' ]"

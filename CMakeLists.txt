@@ -28,6 +28,7 @@ set(YUKI_QML
     qml/StatusBar.qml
     qml/Battery.qml
     qml/Background.qml
+    qml/GamePicture.qml
     qml/SystemCard.qml
     qml/SystemsPage.qml
     qml/GamesPage.qml
@@ -75,6 +76,8 @@ qt_add_qml_module(yukilaunch
         src/library.h src/library.cpp
         src/discs.h src/discs.cpp
         src/makers.h src/makers.cpp
+        src/gamefile.h src/gamefile.cpp
+        src/extras.h src/extras.cpp
         src/nav.h src/nav.cpp
         src/settings.h src/settings.cpp
         src/media.h src/media.cpp
@@ -124,6 +127,11 @@ qt_add_qml_module(yukilaunch
 
 target_include_directories(yukilaunch PRIVATE src)
 target_compile_definitions(yukilaunch PRIVATE YUKI_VERSION="${PROJECT_VERSION}")
+find_package(ZLIB REQUIRED)
+find_package(LibLZMA REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
+target_link_libraries(yukilaunch PRIVATE ZLIB::ZLIB LibLZMA::LibLZMA PkgConfig::ZSTD)
 target_link_libraries(yukilaunch PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::Xml Qt6::Concurrent Qt6::Network)
 
 if(YUKI_GAMEPAD)

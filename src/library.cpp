@@ -28,7 +28,7 @@ struct ScanResult
 static const QStringList kMediaTypes = {
     QStringLiteral("covers"), QStringLiteral("miximages"), QStringLiteral("screenshots"), QStringLiteral("titlescreens"),
     QStringLiteral("marquees"), QStringLiteral("fanart"), QStringLiteral("3dboxes"), QStringLiteral("backcovers"),
-    QStringLiteral("physicalmedia"), QStringLiteral("videos"),
+    QStringLiteral("physicalmedia"), QStringLiteral("videos"), QStringLiteral("sounds"),
 };
 
 static bool matchesExtension(const QString &name, const QStringList &exts)

@@ -10,7 +10,7 @@ Window {
     readonly property real margin: Units.px(4)
     readonly property bool games: Nav.view === "games"
 
-    Background { anchors.fill: parent; backdrop: win.games ? (Nav.game.shot || "") : "" }
+    Background { anchors.fill: parent; inGames: win.games; backdrop: win.games ? (Nav.game.shot || "") : "" }
     SystemsPage {
         anchors.fill: parent
         opacity: win.games ? 0 : 1

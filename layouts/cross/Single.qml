@@ -26,11 +26,12 @@ Window {
         Behavior on opacity { NumberAnimation { duration: 200 } }
         ArtImage {
             anchors.fill: parent
-            source: Nav.game.shot || ""
+            source: Extras.picture.toString() ? "" : Nav.game.shot || ""
             fillMode: Image.PreserveAspectCrop
             decodeScale: 0.5
         }
     }
+    GamePicture { anchors.fill: parent; shown: win.onGames; strength: 0.55 }
     Repeater { // two waves, drawn once as vectors; they shift a little with the section
         model: 2
         Image {

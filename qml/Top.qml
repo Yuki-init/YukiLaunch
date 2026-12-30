@@ -8,6 +8,7 @@ Window {
 
     Background {
         anchors.fill: parent
+        inGames: Nav.view === "games"
         backdrop: Nav.view === "games" ? (Nav.game.shot || "") : ""
     }
     StatusBar {

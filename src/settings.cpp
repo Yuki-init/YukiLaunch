@@ -355,6 +355,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << choice(S("general/backdrop"), S("Game art behind the list"),
                        {{S(""), S("As the theme sets")}, {S("true"), S("On")}, {S("false"), S("Off")}}, {},
                        S("Shows the selected game's screenshot, dimmed, in the background. Off uses a little less memory."));
+        rows << toggle(S("general/game_pictures"), S("Background pictures from games"), true,
+                       S("Shows the picture that PSP and PS3 games bring along, or a game's fan art, in place of its screenshot."));
         rows << folder(S("general/logos"), S("System logos"), S("From the theme"),
                        S("A folder with a logo for each system, named like snes.svg or snes.png."));
 
@@ -458,6 +460,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << folder(S("media/photo_dir"), S("Photos folder"), S("Your Pictures folder"),
                        S("Photos show in the menu once there are some. ") + now + shortPath(Media::folder(S("photo"))));
         rows << toggle(S("media/music_in_games"), S("Music during games"), false, S("Off pauses the music while a game runs."));
+        rows << choice(S("media/game_sounds"), S("Sounds from games"), {{S("off"), S("Off")}, {S("once"), S("Once")}, {S("repeat"), S("Repeat")}}, S("once"),
+                       S("Plays the sound that some PSP and PS3 games bring along while the game is selected. Needs mpv."));
         SettingRow slide = choice(S("media/slide_seconds"), S("Slideshow speed"),
                                   {{S("3"), S("3 seconds")}, {S("5"), S("5 seconds")}, {S("10"), S("10 seconds")}, {S("30"), S("30 seconds")}},
                                   S("5"), S("How long a slideshow shows each photo."));
