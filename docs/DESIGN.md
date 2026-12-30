@@ -111,6 +111,8 @@ install only ones you trust.
 `layouts/cross` puts sections across (the settings, then every system) and the selected one's rows up and down. It sets
 `Nav.cross`: left and right change the section, up and down the row, L1/R1 page, L2/R2 jump by letter. One screen only.
 
+`layouts/covers` is a grid of box art, as many across as fit; the systems page is the built-in one.
+
 In the settings a layout is called a theme, and both are under Settings > Theme (and Appearance). An ES-DE theme is a
 layout too. An old `general/theme=es-de...` is read as `general/layout`.
 
@@ -154,7 +156,7 @@ its default, and About > Reset all settings clears the user's file.
 
 ```ini
 [general]
-layout=yuki        ; yuki, cross, es-de, es-de:<theme> or a folder in layouts/
+layout=yuki        ; yuki, cross, covers, es-de, es-de:<theme> or a folder in layouts/
 theme=default
 scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true
