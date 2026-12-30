@@ -274,6 +274,18 @@ QList<SettingRow> Settings::gamePage() const
         r.listOnly = true;
         rows << r;
     }
+    if (g.discs.size() > 1) {
+        SettingRow r = simple(SettingRow::Choice, S("game/disc"), S("Start with"),
+                              g.discs.contains(g.path) ? S("All discs lets RetroArch change them while you play. Other emulators start disc 1.")
+                                                       : S("All discs starts the game's own list (.m3u)."));
+        r.choices << qMakePair(S("0"), S("All discs"));
+        for (int i = 1; i <= g.discs.size(); ++i)
+            r.choices << qMakePair(QString::number(i), S("Disc %1").arg(i));
+        r.fallback = S("0");
+        r.value = r.choices.value(g.disc, r.choices.first()).second;
+        r.changed = g.disc > 0;
+        rows << r;
+    }
     onOff(S("game/favorite"), S("Favorite"), g.favorite, false, S("Lists it under Favorites too."));
     onOff(S("game/hidden"), S("Hide this game"), g.hidden, g.hidden != g.esdeHidden,
           S("Leaves it out of every list. To find it again, turn on Show hidden games under Games and folders."));
@@ -289,6 +301,8 @@ QString Settings::stored(const QString &key, const QString &fallback) const
     if (!key.startsWith(u"game/"))
         return Config::instance()->value(key, fallback);
     const int id = Library::instance()->idOfPath(m_gamePath);
+    if (id >= 0 && key == u"game/disc")
+        return QString::number(Library::instance()->game(id).disc);
     return id >= 0 && key == u"game/emulator" ? Library::instance()->game(id).emulator : QString();
 }
 
@@ -420,6 +434,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("name"), S("Newest and oldest go by the year a game came out."));
         rows << choice(S("library/favorites_first"), S("Favorites first"), sameAsEsde(), {}, S("Lists favorites above a system's other games."));
         rows << choice(S("library/show_hidden"), S("Show hidden games"), sameAsEsde(), {}, S("Games hidden here (Start, Game options) or in ES-DE."));
+        rows << toggle(S("library/group_discs"), S("Show multi-disc games once"), true, S("Off lists every disc by itself. Your files stay as they are either way."));
         rows << toggle(S("library/show_favorites"), S("Favorites list"), true, S("Shows all your favorites together, next to the systems."));
         rows << toggle(S("library/show_recent"), S("Recently played list"), true, S("Shows the games you played last, next to the systems."));
         rows << toggle(S("library/show_most_played"), S("Most played list"), false, S("Shows the games you spent the most time in."));
@@ -624,6 +639,8 @@ void Settings::set(const QString &key, const QString &value)
         const int id = lib->idOfPath(m_gamePath);
         if (key == u"game/emulator")
             lib->setEmulator(id, value);
+        else if (key == u"game/disc")
+            lib->setDisc(id, value.toInt());
         else if (key == u"game/favorite")
             lib->setFavorite(id, value == u"true");
         else if (key == u"game/hidden")
@@ -639,6 +656,8 @@ void Settings::reset(const QString &key)
 {
     if (key == u"game/emulator")
         return set(key, {});
+    if (key == u"game/disc")
+        return set(key, S("0"));
     if (key == u"game/hidden") {
         const int id = Library::instance()->idOfPath(m_gamePath);
         return set(key, id >= 0 && Library::instance()->game(id).esdeHidden ? S("true") : S("false"));
@@ -659,7 +678,7 @@ void Settings::step(int dir)
         return;
     if (r->listOnly)
         return activate(m_index);
-    const QString v = Config::instance()->value(r->id, r->fallback);
+    const QString v = stored(r->id, r->fallback);
     const int n = int(r->choices.size());
     int i = -1;
     for (int c = 0; c < n; ++c)

@@ -1,5 +1,6 @@
 #include "library.h"
 #include "config.h"
+#include "discs.h"
 
 #include <QCollator>
 #include <QDir>
@@ -84,7 +85,7 @@ static QList<QPair<QString, QStringList>> loadCollections(const esde::Paths &pat
     return out;
 }
 
-static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride, QString showHidden, QString favoritesFirst)
+static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride, QString showHidden, QString favoritesFirst, bool groupDiscs)
 {
     ScanResult r;
     r.paths = esde::paths(homeOverride, romOverride, mediaOverride);
@@ -111,6 +112,17 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
         if (!QFileInfo::exists(gl))
             gl = dir + QStringLiteral("/gamelist.xml");
         const esde::Gamelist meta = esde::loadGamelist(gl, dir);
+
+        // Several discs are one game: those an .m3u lists (unless it is hidden itself), and those named alike.
+        discs::Groups groups;
+        if (groupDiscs && def.extensions.contains(u".m3u")) {
+            QStringList lists;
+            for (const QString &f : std::as_const(files))
+                if (f.endsWith(u".m3u", Qt::CaseInsensitive) && !meta.games.value(QDir::cleanPath(f)).hidden)
+                    lists << f;
+            groups = discs::group(files, lists, dir);
+            files.removeIf([&](const QString &f) { return groups.covered.contains(f); });
+        }
 
         System sys;
         sys.def = def;
@@ -139,7 +151,19 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
             g.esdeFavorite = g.favorite = e.favorite;
             g.esdePlayCount = g.playCount = e.playCount;
             g.esdeLastPlayed = g.lastPlayed = e.lastPlayed;
+            g.discs = groups.byFirst.value(f);
+            if (!g.discs.isEmpty())
+                g.name = discs::withoutTag(g.name);
+            else if (f.endsWith(u".m3u", Qt::CaseInsensitive))
+                g.discs = discs::fromList(f);
             byStem.insert(g.stem, int(r.games.size()));
+            if (groupDiscs && g.discs.size() > 1) { // art scraped for a disc, or for the name without its number
+                for (const QString &d : std::as_const(g.discs))
+                    if (const QString s = stemOf(base.relativeFilePath(d)); !byStem.contains(s))
+                        byStem.insert(s, int(r.games.size()));
+                if (const QString s = discs::withoutTag(g.stem); !byStem.contains(s))
+                    byStem.insert(s, int(r.games.size()));
+            }
             sys.games << int(r.games.size());
             r.games << g;
         }
@@ -239,7 +263,8 @@ void Library::reload()
         scan, homeSetting(),
         m_romOverride.isEmpty() ? cfg->value(QStringLiteral("library/rom_dir")) : m_romOverride,
         m_mediaOverride.isEmpty() ? cfg->value(QStringLiteral("library/media_dir")) : m_mediaOverride,
-        cfg->value(QStringLiteral("library/show_hidden")), cfg->value(QStringLiteral("library/favorites_first"))));
+        cfg->value(QStringLiteral("library/show_hidden")), cfg->value(QStringLiteral("library/favorites_first")),
+        cfg->flag(QStringLiteral("library/group_discs"), true)));
 }
 
 void Library::apply(ScanResult &&r)
@@ -254,6 +279,7 @@ void Library::apply(ScanResult &&r)
             g.favorite = *f;
         g.hidden = m_hideState.value(g.path, g.esdeHidden);
         g.emulator = m_emuState.value(g.path);
+        g.disc = m_discState.value(g.path);
         if (auto p = m_playState.constFind(g.path); p != m_playState.constEnd()) {
             g.playCount = std::max(g.esdePlayCount, p->count);
             g.lastPlayed = std::max(g.esdeLastPlayed, p->last);
@@ -364,6 +390,11 @@ void Library::rebuild()
         for (const System &s : std::as_const(m_real))
             for (int id : s.games)
                 byPath.insert(m_games[id].path, id);
+        for (const System &s : std::as_const(m_real)) // a collection may name any of the discs
+            for (int id : s.games)
+                for (const QString &d : m_games[id].discs)
+                    if (!byPath.contains(d))
+                        byPath.insert(d, id);
         for (const auto &[name, files] : std::as_const(m_collections)) {
             System s;
             s.kind = System::Custom;
@@ -416,6 +447,18 @@ int Library::idOfPath(const QString &path) const
         if (m_games[i].path == path)
             return i;
     return -1;
+}
+
+void Library::setDisc(int id, int disc)
+{
+    if (id < 0 || id >= m_games.size())
+        return;
+    m_games[id].disc = disc;
+    if (disc > 0)
+        m_discState.insert(m_games[id].path, disc);
+    else
+        m_discState.remove(m_games[id].path);
+    saveState();
 }
 
 void Library::setHidden(int id, bool on)
@@ -519,7 +562,28 @@ bool Library::launchSpec(int id, esde::LaunchSpec *out, QString *error) const
             break;
         }
     }
-    return esde::buildCommand(cmd, g.path, m_paths.romDir, m_rules, out, error);
+    const auto build = [&](const QString &rom) {
+        out->rom = rom;
+        return esde::buildCommand(cmd, rom, m_paths.romDir, m_rules, out, error);
+    };
+    const bool several = g.discs.size() > 1;
+    if (several && g.disc >= 1 && g.disc <= g.discs.size())
+        return build(g.discs[g.disc - 1]);
+    if (!build(discs::launchFile(g.path)))
+        return false;
+    if (!several)
+        return true;
+    if (!g.discs.contains(g.path)) { // its own .m3u
+        out->discs = int(g.discs.size());
+        return true;
+    }
+    if (!discs::takesList(*out)) // disc 1
+        return true;
+    const QString list = discs::writeList(g.system, g.discs);
+    if (list.isEmpty())
+        return true;
+    out->discs = int(g.discs.size());
+    return build(list);
 }
 
 bool Library::commandAvailable(const System &s, const esde::Command &c) const
@@ -550,6 +614,9 @@ void Library::loadState()
     const QJsonObject emu = o.value(QStringLiteral("emulators")).toObject();
     for (auto it = emu.begin(); it != emu.end(); ++it)
         m_emuState.insert(it.key(), it.value().toString());
+    const QJsonObject disc = o.value(QStringLiteral("discs")).toObject();
+    for (auto it = disc.begin(); it != disc.end(); ++it)
+        m_discState.insert(it.key(), it.value().toInt());
     const QJsonObject played = o.value(QStringLiteral("played")).toObject();
     for (auto it = played.begin(); it != played.end(); ++it) {
         const QJsonObject p = it.value().toObject();
@@ -561,7 +628,9 @@ void Library::loadState()
 
 void Library::saveState() const
 {
-    QJsonObject favs, played, hide, emu;
+    QJsonObject favs, played, hide, emu, disc;
+    for (auto it = m_discState.begin(); it != m_discState.end(); ++it)
+        disc.insert(it.key(), it.value());
     for (auto it = m_hideState.begin(); it != m_hideState.end(); ++it)
         hide.insert(it.key(), it.value());
     for (auto it = m_emuState.begin(); it != m_emuState.end(); ++it)
@@ -577,6 +646,6 @@ void Library::saveState() const
     if (!f.open(QIODevice::WriteOnly))
         return;
     f.write(QJsonDocument(QJsonObject{{QStringLiteral("favorites"), favs}, {QStringLiteral("played"), played},
-                                      {QStringLiteral("hidden"), hide}, {QStringLiteral("emulators"), emu}}).toJson());
+                                      {QStringLiteral("hidden"), hide}, {QStringLiteral("emulators"), emu}, {QStringLiteral("discs"), disc}}).toJson());
     f.commit();
 }

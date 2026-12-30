@@ -45,7 +45,7 @@ run reset :controls favorite &
 run all :about up,accept,down,accept &
 run keep :about up,accept,accept &
 run romdir :library "accept,accept,${wait10}down" &
-run recent :library "down,down,down,down,down,down,right" &
+run recent :library "down,down,down,down,down,down,down,right" &
 run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
 run oldes :esde "down,down" &
@@ -149,6 +149,22 @@ gamemenu gsingle gmES rg35xxh "accept,${wait10}none" &
 gamemenu gboth gmES rgds "accept,${wait10}none" --set two_screens/gba=true &
 mkdir -p "$tmp/dROMs/psx"; printf 'Night (Disc 1).chd\n# a comment\nNight (Disc 2).chd\n\nNight (Disc 3).chd\n' > "$tmp/dROMs/psx/Night.m3u"
 gamemenu gdisc gmES rgds "none,accept,$wait10${wait10}panel:nextDisc,panel:nextDisc,$wait10$wait10${wait10}none" --rom-dir "$tmp/dROMs" --system psx --game 0 &
+# several discs: named alike (a .cue with its tracks; a folder for each), in lists, and one that lacks its disc 1
+r="$tmp/mROMs/psx"; mkdir -p "$r/Split (Disc 1)" "$r/Split (Disc 2)" "$r/Folder.m3u"
+for d in 1 2; do
+    printf 'FILE "Epic (USA) (Disc %s) (Track 1).bin" BINARY\n' $d > "$r/Epic (USA) (Disc $d).cue"; touch "$r/Epic (USA) (Disc $d) (Track 1).bin" "$r/Split (Disc $d)/Split (Disc $d).chd" "$r/Night (Disc $d).chd"
+    touch "$r/Zipped (Disc $d).zip"
+done
+printf 'Night (Disc 1).chd\nNight (Disc 2).chd\n' > "$r/Night.m3u"; printf 'a.chd\nb.chd\n' > "$r/Folder.m3u/Folder.m3u"; touch "$r/Solo (Disc 2).chd"
+for e in gmES goES; do cp -r "$tmp/$e" "$tmp/m$e"; sed -i 's|<extension>.m3u .chd .cue<|<extension>.m3u .chd .cue .bin .zip<|' "$tmp/m$e/custom_systems/es_systems.xml"; done
+gamemenu mdall mgmES rgds "none,right,right,right,right,right" --rom-dir "$tmp/mROMs" --system psx --game 0 &
+gamemenu mdoff mgmES rgds "none,right" --rom-dir "$tmp/mROMs" --system psx --game 0 --set library/group_discs=false &
+gamemenu mdlist mgmES rg35xxh "none,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
+gamemenu mdpanel mgmES rgds "none,accept,$wait10${wait10}panel:nextDisc,${wait10}panel:save,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
+gamemenu mdfolder mgmES rg35xxh "none,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 1 &
+gamemenu mdpick mgmES rg35xxh "none,menu,down,accept,right,right,none,back,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
+printf '#!/bin/bash\necho "args $*"; sleep 2\n' > "$tmp/bin/third"; chmod +x "$tmp/bin/third"; sed -i "s|bin/other|bin/third|" "$tmp/mgoES/custom_systems/es_find_rules.xml"
+gamemenu mdother mgoES rg35xxh "none,accept,$wait10${wait10}none" --rom-dir "$tmp/mROMs" --system psx --game 0 &
 SCREEN=rgds run two :screens "up,up,accept,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
@@ -209,6 +225,13 @@ ok "game menu: RetroArch is told to listen"    "grep -q 'args --appendconfig $tm
 ok "game menu: another emulator can be quit"   "log gother 'panel=quit only' && log gother 'game ended' && ! pgrep -f '$tmp/bin/other' > /dev/null"
 ok "no game menu on one screen, or where the game has both" "! log gsingle panel= && ! log gboth panel= && ! grep -q appendconfig $tmp/dgsingle/yukilaunch/launch.log $tmp/dgboth/yukilaunch/launch.log"
 ok "game menu: a disc change opens and closes the tray" "[ \"\$(grep -o 'did DISK.*' $tmp/dgdisc/yukilaunch/launch.log | tr '\\n' ' ')\" = 'did DISK_EJECT_TOGGLE did DISK_NEXT did DISK_EJECT_TOGGLE ' ]"
+list="$tmp/dmdlist/yukilaunch/discs/psx/psx/Epic (USA) (Disc 1).m3u"
+ll() { grep -q -- "$2" "$tmp/d$1/yukilaunch/launch.log"; }
+ok "discs: each game once, files untouched"    "log mdall ' 7 games' && log mdall 'game=Epic (USA)$' && log mdall 'game=Split$' && log mdall 'game=Solo (Disc 2)$' && log mdoff ' 13 games' && [ \$(find $tmp/mROMs -type f | wc -l) = 13 ]"
+ok "discs: RetroArch gets a list named like disc 1" "ll mdlist 'psx/psx/Epic (USA) (Disc 1).m3u' && [ \$(cd \"\${list%/*}\" && tr '\\n' '\\0' < \"\$list\" | xargs -0 ls | wc -l) = 2 ] && ! grep -q '^/' \"\$list\""
+ok "discs: the menu below changes them and finds the restore point" "ll mdpanel 'did DISK_NEXT' && log mdpanel 'Restore point created'"
+ok "discs: a folder named like its list starts the list" "ll mdfolder 'Folder.m3u/Folder.m3u'"
+ok "discs: start with one of them, or disc 1 elsewhere" "ll mdpick 'mROMs/psx/Epic (USA) (Disc 2).cue' && grep -q 'Epic.*: 2' $tmp/dmdpick/yukilaunch/state.json && ll mdother 'args .*mROMs/psx/Epic (USA) (Disc 1).cue'"
 ok "systems that use both screens can be set"  "log two 'settings=Games that use both screens >' && grep -A3 'two_screens' $tmp/two/yukilaunch/config.ini | grep -q '=true$'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"

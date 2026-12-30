@@ -260,6 +260,7 @@ QVariantMap Nav::game() const
         {QStringLiteral("publisher"), g.publisher},
         {QStringLiteral("genre"), g.genre},
         {QStringLiteral("players"), g.players},
+        {QStringLiteral("discs"), int(g.discs.size())},
         {QStringLiteral("year"), g.year},
         {QStringLiteral("rating"), g.rating},
         {QStringLiteral("favorite"), g.favorite},

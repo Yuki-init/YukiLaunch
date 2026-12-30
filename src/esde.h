@@ -59,6 +59,8 @@ struct LaunchSpec
     QString program;
     QStringList args;
     QString workDir;
+    QString rom;   // the file it starts: the game's, or a list of its discs
+    int discs = 0; // how many that list has
 };
 
 QString expandHome(const QString &path);

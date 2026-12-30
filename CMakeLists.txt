@@ -73,6 +73,7 @@ qt_add_qml_module(yukilaunch
         src/units.h src/units.cpp
         src/esde.h src/esde.cpp
         src/library.h src/library.cpp
+        src/discs.h src/discs.cpp
         src/nav.h src/nav.cpp
         src/settings.h src/settings.cpp
         src/media.h src/media.cpp

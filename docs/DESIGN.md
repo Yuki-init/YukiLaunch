@@ -64,6 +64,19 @@ get none. Under sway the launcher first gives the focus to the top screen, which
 The dual layout always uses YukiLaunch's own look. ES-DE themes are laid out for one screen, so with
 `general/layout=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
 
+## Several discs
+
+In systems whose files include `.m3u`, a game on several discs is one entry (`library/group_discs`):
+- An `.m3u` stands for the discs it lists, and for the data files of their `.cue`, `.gdi` or `.ccd`. A folder named like
+  its list (`Game.m3u/Game.m3u`) starts the list, as in ES-DE.
+- Without one, files whose names differ only in "(Disc 1)", "(Disk 2 of 3)" or "[CD2]" are one game, if disc 1 is there.
+  The entry is disc 1's: its metadata, art and play time. Zipped discs stay apart, as cores do not unpack them from a list.
+
+RetroArch then gets a list, made at launch in `~/.local/share/yukilaunch/discs/`; the ROM folders are not touched. It is
+named like disc 1, because RetroArch names saves after the file it starts: saves from before the grouping go on working.
+Disc 1 alone starts in other emulators, with a core that reads no `.m3u` (its `.info` file), and where RetroArch keeps
+saves next to the games. Start > Game options > Start with picks another disc.
+
 ## ES-DE compatibility (read-only)
 
 | What | Where | Notes |
@@ -218,6 +231,7 @@ favorites_first=   ; true | false
 show_hidden=       ; true | false
 show_favorites=true
 show_most_played=false
+group_discs=true   ; a game on several discs is listed once
 show_collections=true ; ES-DE's custom collections that are switched on there
 show_recent=true
 recent_count=50
@@ -248,6 +262,7 @@ language=
 |---|---|
 | `src/units.*` | the scaling model (`Units` attached property) |
 | `src/esde.*` | ES-DE files: systems, find rules, settings, gamelists, launch commands |
+| `src/discs.*` | games on several discs: `.m3u` files, names with "(Disc 1)" |
 | `src/library.*` | scanning (worker thread), media matching, collections, state.json |
 | `src/nav.*` | view state, input actions, menu, system and game models |
 | `src/settings.*` | the settings menu: pages, rows, folder browser |

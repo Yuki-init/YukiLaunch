@@ -62,7 +62,8 @@ Item {
             }
             YText {
                 width: parent.width
-                text: [d.g.genre, d.g.players ? d.g.players + (d.g.players === "1" ? " player" : " players") : ""]
+                text: [d.g.genre, d.g.players ? d.g.players + (d.g.players === "1" ? " player" : " players") : "",
+                       d.g.discs > 1 ? d.g.discs + " discs" : ""]
                       .filter(s => !!s).join("  ·  ")
                 visible: text !== ""
                 size: 3.3

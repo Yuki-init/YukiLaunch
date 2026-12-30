@@ -58,7 +58,7 @@ bool GamePanel::prepare(int gameId, esde::LaunchSpec *spec)
         || g.system == u"tools" || usesBothScreens(g.system)) // tools: nothing there should be quit halfway
         return false;
 
-    const QFileInfo file(g.path);
+    const QFileInfo file(spec->rom);
     m_stem = file.completeBaseName();
     m_contentDir = file.absolutePath();
     const Nav *nav = Nav::instance();
@@ -66,7 +66,7 @@ bool GamePanel::prepare(int gameId, esde::LaunchSpec *spec)
     m_game.insert(QStringLiteral("name"), g.name);
     const System *sys = Library::instance()->realSystem(g.system); // not the collection it was started from
     m_game.insert(QStringLiteral("system"), sys ? sys->def.fullName : g.system);
-    m_discs = 0;
+    m_discs = spec->discs;
     if (!QFileInfo(spec->program).fileName().startsWith(u"retroarch", Qt::CaseInsensitive))
         return true;
 
@@ -82,10 +82,6 @@ bool GamePanel::prepare(int gameId, esde::LaunchSpec *spec)
     else
         spec->args = QStringList{QStringLiteral("--appendconfig"), extra.fileName()} + spec->args;
     m_controls = true;
-    if (QFile list(g.path); file.suffix().compare(u"m3u", Qt::CaseInsensitive) == 0 && list.open(QIODevice::ReadOnly))
-        for (const QByteArray &line : list.readAll().split('\n'))
-            if (const QByteArray l = line.trimmed(); !l.isEmpty() && !l.startsWith('#'))
-                ++m_discs;
     return true;
 }
 

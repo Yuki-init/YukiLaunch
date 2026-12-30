@@ -63,10 +63,11 @@ ListView {
             anchors.rightMargin: Units.px(2.5)
             anchors.verticalCenter: parent.verticalCenter
             visible: list.collection
-            width: list.collection ? Math.min(implicitWidth, row.width * 0.35) : 0
+            width: list.collection ? Math.min(Math.ceil(full.width) + 2, row.width * 0.35) : 0
             text: row.systemName
             size: 2.8
             muted: true
+            TextMetrics { id: full; font: sys.font; text: sys.text } // implicitWidth changes with the width
         }
         TapHandler {
             onTapped: row.index === Nav.gameIndex ? Nav.launchGame(row.index) : Nav.selectGame(row.index)

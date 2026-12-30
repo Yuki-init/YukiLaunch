@@ -22,6 +22,8 @@ struct Game
     double rating = -1;
     bool favorite = false, esdeFavorite = false;
     bool hidden = false, esdeHidden = false;
+    QStringList discs; // of a game on several: from its .m3u, or found by name (path is then disc 1)
+    int disc = 0;      // the one to start with; 0: the list of them where the emulator takes one, else the first
     QString emulator; // the command label picked in YukiLaunch, over altEmulator
     int playCount = 0, esdePlayCount = 0;
     qint64 lastPlayed = 0, esdeLastPlayed = 0;
@@ -79,6 +81,7 @@ public:
 
     void setFavorite(int id, bool on);
     void setHidden(int id, bool on);
+    void setDisc(int id, int disc);
     void setEmulator(int id, const QString &label); // empty: as ES-DE and the system have it
     bool showsHidden() const { return m_paths.showHidden; }
     // The label of the command a game starts with; own: its own choice counts too, not only its system's.
@@ -117,6 +120,7 @@ private:
     // by path, where the user changed them here
     QHash<QString, bool> m_favState, m_hideState;
     QHash<QString, QString> m_emuState;
+    QHash<QString, int> m_discState;
     struct Played { int count = 0; qint64 last = 0, seconds = 0; };
     QHash<QString, Played> m_playState;              // by path
 };
