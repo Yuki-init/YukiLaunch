@@ -209,6 +209,7 @@ Window {
         anchors.right: parent.right
         anchors.rightMargin: win.margin
         anchors.verticalCenter: hints.verticalCenter
+        visible: x > hints.x + hints.width + Units.px(2) // not where the hints need the width
         text: win.games ? (Nav.gameCount ? Nav.gameIndex + 1 : 0) + "/" + Nav.gameCount : (Nav.systemIndex + 1) + "/" + Library.systemCount
         size: 3
         muted: true
