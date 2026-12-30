@@ -22,8 +22,8 @@ struct TopPage
 static const QList<TopPage> &topPages()
 {
     static const QList<TopPage> pages = {
-        {S("appearance"), S("Appearance"), S("Theme, text size, clock and backgrounds.")},
-        {S("esde"), S("ES-DE theme"), S("Options for ES-DE themes: variant, colors, text size and language.")},
+        {S("appearance"), S("Appearance"), S("Theme, colors, text size, clock and backgrounds.")},
+        {S("esde"), S("Theme"), S("The theme, its colors and its own options.")},
         {S("screens"), S("Screens"), S("One or two screens, and which one YukiLaunch uses.")},
         {S("controls"), S("Controls"), S("Which button confirms, where A is, and scrolling speed.")},
         {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
@@ -31,6 +31,14 @@ static const QList<TopPage> &topPages()
         {S("about"), S("About"), S("Version, files and resetting the settings.")},
     };
     return pages;
+}
+
+QVariantList Settings::pageList()
+{
+    QVariantList out;
+    for (const TopPage &p : topPages())
+        out << QVariantMap{{S("id"), p.id}, {S("label"), p.label}, {S("desc"), p.desc}};
+    return out;
 }
 
 // --- SettingsModel ---
@@ -173,10 +181,14 @@ static Choices sameAsEsde()
     return {{S(""), S("Same as ES-DE")}, {S("true"), S("On")}, {S("false"), S("Off")}};
 }
 
-static Choices themeChoices()
+static Choices colorChoices()
 {
-    Choices c = {{S("default"), S("Yuki (built-in)")}};
-    c << Config::installedThemes();
+    return Choices{{S("default"), S("Yuki")}} + Config::installedThemes();
+}
+
+static Choices layoutChoices()
+{
+    Choices c = Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts();
     QStringList es;
     const QString home = esde::paths(Library::instance()->homeSetting(), {}, {}).home;
     for (const QString &root : esde::themeRoots(home, Config::instance()->value(S("esde/themes_dir"))))
@@ -188,6 +200,20 @@ static Choices themeChoices()
     for (const QString &t : std::as_const(es))
         c << qMakePair(S("es-de:") + t, S("ES-DE: ") + t);
     return c;
+}
+
+// Both under Appearance and under Theme
+static SettingRow themeRow()
+{
+    return choice(S("general/layout"), S("Theme"), layoutChoices(), S("yuki"),
+                  S("How the screens are arranged. With two screens, YukiLaunch's own is used."));
+}
+
+static SettingRow colorsRow()
+{
+    const bool es = EsTheme::instance()->active();
+    return choice(S("general/theme"), es ? S("Menu colors") : S("Colors"), colorChoices(), S("default"),
+                  es ? S("The colors of YukiLaunch's menus. The ES-DE theme has its own.") : S("Works with every theme."));
 }
 
 static Choices screenChoices(const QString &key)
@@ -250,8 +276,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Every setting goes back to this device's default. Favorites and play history stay."));
 
     } else if (f.page == u"appearance") {
-        rows << choice(S("general/theme"), S("Theme"), themeChoices(), S("default"),
-                       S("YukiLaunch's look in many colors, or an ES-DE theme (one screen only)."));
+        rows << themeRow() << colorsRow();
         Choices sizes;
         for (int p = 70; p <= 160; p += 5)
             sizes << qMakePair(QString::number(p / 100.0), S("%1%").arg(p));
@@ -268,8 +293,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
 
     } else if (f.page == u"esde") {
         const EsTheme *t = EsTheme::instance();
+        rows << themeRow() << colorsRow();
         if (t->active()) {
-            rows << info(S("Theme"), t->name(), S("Change it under Appearance."));
             const auto add = [&](const char *key, const QString &label, const QString &desc) {
                 const QString k = QLatin1String(key);
                 const auto offered = t->offered(k);
@@ -277,12 +302,10 @@ QList<SettingRow> Settings::page(const Frame &f) const
                     rows << choice(k, label, Choices{{QString(), S("Automatic")}} + offered, {}, desc);
             };
             add("esde/variant", S("Variant"), S("The theme's layout. Automatic follows ES-DE's setting."));
-            add("esde/color_scheme", S("Color scheme"), S("Automatic follows ES-DE's setting."));
+            add("esde/color_scheme", S("ES-DE theme colors"), S("The ES-DE theme's own color schemes. Automatic follows ES-DE's setting."));
             add("esde/font_size", S("Text size"), S("Automatic follows ES-DE's setting."));
             add("esde/aspect_ratio", S("Aspect ratio"), S("Automatic uses the one closest to the screen's shape."));
             add("esde/language", S("Language"), S("The language of the theme's own text. Automatic follows ES-DE or the system."));
-        } else {
-            rows << info(S("No ES-DE theme in use"), {}, S("Choose one under Appearance, Theme. Its options then show here."));
         }
         rows << folder(S("esde/themes_dir"), S("Extra themes folder"), S("None"),
                        S("Another folder to look for ES-DE themes in, besides ES-DE's own."));
@@ -452,7 +475,7 @@ void Settings::push(const Frame &f)
     refresh();
 }
 
-void Settings::open(const QString &page)
+void Settings::open(const QString &page, bool direct)
 {
     const bool was = isOpen();
     m_stack = {Frame{}};
@@ -460,7 +483,10 @@ void Settings::open(const QString &page)
     for (int i = 0; i < topPages().size(); ++i) {
         if (topPages()[i].id == page) {
             m_stack.last().index = i;
+            if (direct)
+                m_stack.clear();
             m_stack << Frame{page, {}, {}, 0};
+            break;
         }
     }
     refresh();
@@ -624,11 +650,11 @@ void Settings::action(const QString &a)
                 Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
             refresh();
         }
-    } else if ((a == u"prevSystem" || a == u"nextSystem") && m_stack.size() == 2) { // the next page, without going back
+    } else if ((a == u"prevSystem" || a == u"nextSystem") && m_stack.size() <= 2) { // the next page, without going back
         for (int i = 0; i < topPages().size(); ++i) {
             if (topPages()[i].id == m_stack.last().page) {
                 const int count = int(topPages().size());
-                open(topPages()[(i + (a == u"nextSystem" ? 1 : count - 1)) % count].id);
+                open(topPages()[(i + (a == u"nextSystem" ? 1 : count - 1)) % count].id, m_stack.size() == 1);
                 break;
             }
         }

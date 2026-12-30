@@ -49,19 +49,35 @@ void Config::loadIni(const QString &file, QHash<QString, QString> *into)
     }
 }
 
+// ES-DE themes were a general/theme until layouts and colours were set apart.
+static void moveEsTheme(QHash<QString, QString> *v)
+{
+    const QString theme = v->value(QStringLiteral("general/theme"));
+    if (!theme.startsWith(u"es-de"))
+        return;
+    v->remove(QStringLiteral("general/theme"));
+    if (!v->contains(QStringLiteral("general/layout")))
+        v->insert(QStringLiteral("general/layout"), theme);
+}
+
 void Config::load(const QStringList &overrides)
 {
     loadIni(QStringLiteral("/etc/yukilaunch/config.ini"), &m_base);
+    moveEsTheme(&m_base);
     QHash<QString, QString> user;
     loadIni(userFile(), &user);
+    moveEsTheme(&user);
     m_values = m_base;
     m_values.insert(user);
     m_user = QSet<QString>(user.keyBegin(), user.keyEnd());
+    QHash<QString, QString> cli;
     for (const QString &o : overrides) {
         const qsizetype eq = o.indexOf(u'=');
         if (eq > 0)
-            m_values.insert(o.left(eq).trimmed(), o.mid(eq + 1).trimmed());
+            cli.insert(o.left(eq).trimmed(), o.mid(eq + 1).trimmed());
     }
+    moveEsTheme(&cli);
+    m_values.insert(cli);
     loadTheme();
 }
 
@@ -140,18 +156,20 @@ static QVariantMap readJson(const QString &file)
     return QJsonDocument::fromJson(f.readAll()).object().toVariantMap();
 }
 
-static QStringList themeRoots()
+// kind: "themes" or "layouts"
+static QStringList dataRoots(const QString &kind)
 {
-    return {QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/themes/"),
-            QStringLiteral("/usr/share/yukilaunch/themes/")};
+    return {QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/") + kind + u'/',
+            QStringLiteral("/usr/share/yukilaunch/") + kind + u'/'};
 }
 
-QList<QPair<QString, QString>> Config::installedThemes()
+// The folders of a kind that hold a certain file, with the name that file gives.
+static QList<QPair<QString, QString>> installed(const QString &kind, const QString &json)
 {
     QMap<QString, QString> out; // by folder: a user's copy wins over the installed one
-    for (const QString &root : themeRoots()) {
+    for (const QString &root : dataRoots(kind)) {
         for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
-            const QString file = root + d + QStringLiteral("/theme.json");
+            const QString file = root + d + u'/' + json;
             if (out.contains(d) || !QFileInfo::exists(file))
                 continue;
             const QString name = readJson(file).value(QStringLiteral("name")).toString();
@@ -164,17 +182,27 @@ QList<QPair<QString, QString>> Config::installedThemes()
     return list;
 }
 
+QList<QPair<QString, QString>> Config::installedThemes()
+{
+    return installed(QStringLiteral("themes"), QStringLiteral("theme.json"));
+}
+
+QList<QPair<QString, QString>> Config::installedLayouts()
+{
+    return installed(QStringLiteral("layouts"), QStringLiteral("layout.json"));
+}
+
 void Config::loadTheme()
 {
     m_iconCache.clear();
     m_theme = readJson(kBuiltin + QStringLiteral("theme/theme.json"));
     m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("default"));
     m_themeDir.clear();
-    if (m_themeName != u"default" && !m_themeName.startsWith(QStringLiteral("es-de"))) { // es-de: EsTheme
+    if (m_themeName != u"default") {
         QStringList dirs;
         if (QDir::isAbsolutePath(m_themeName))
             dirs << m_themeName;
-        for (const QString &root : themeRoots())
+        for (const QString &root : dataRoots(QStringLiteral("themes")))
             dirs << root + m_themeName;
         for (const QString &d : dirs) {
             if (QFileInfo::exists(d + QStringLiteral("/theme.json"))) {
@@ -258,6 +286,12 @@ QUrl Config::systemLogo(const QString &system) const
 
 QUrl Config::themeQml(const QString &file) const
 {
+    const QString l = layout();
+    if (l != u"yuki" && !l.startsWith(u"es-de")) {
+        for (const QString &root : dataRoots(QStringLiteral("layouts")))
+            if (QFileInfo::exists(root + l + u'/' + file))
+                return QUrl::fromLocalFile(root + l + u'/' + file);
+    }
     if (m_themeDir.isEmpty())
         return {};
     const QString f = m_themeDir + u'/' + file;

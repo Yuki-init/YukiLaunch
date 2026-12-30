@@ -30,7 +30,7 @@ Pad: d-pad or left stick, A, B, X/Y (favourite), L/R (page), L2/R2 (system), Sta
 Every pad is taken for a Nintendo-style one, with A on the right, unless Settings > Controls > Where the A button is
 says Xbox (`[input] labels=xbox`). Confirm with, next to it, moves confirm from A to B.
 Start > Restart YukiLaunch starts it over; there is no Quit, as it is the device's home screen.
-Start > Settings changes everything else: themes, text size, screens, controls, folders, lists and emulators.
+Start > Settings changes everything else: layout, colors, text size, screens, controls, folders, lists and emulators.
 Touch: tap to select, tap again to open or launch. Every hint at the bottom is a button. On two screens, swipe
 the carousel or drag its scrubber.
 

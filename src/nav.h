@@ -79,6 +79,12 @@ class Nav : public QObject
     Q_PROPERTY(int pageSize MEMBER m_pageSize NOTIFY layoutChanged)
     // a horizontal carousel of games (ES-DE themes): left/right move one game, up/down jump by letter
     Q_PROPERTY(bool gameHorizontal MEMBER m_gameHorizontal NOTIFY layoutChanged)
+    // A cross (layouts/cross sets it): sections across, the selected one's rows up and down, always both in view.
+    // Section 0 is the settings, section n the system n - 1. L2/R2 jump by letter.
+    Q_PROPERTY(bool cross READ cross WRITE setCross NOTIFY layoutChanged)
+    Q_PROPERTY(int section READ section NOTIFY sectionChanged)
+    Q_PROPERTY(int settingsRow READ settingsRow NOTIFY sectionChanged)
+    Q_PROPERTY(QVariantList settingsPages READ settingsPages CONSTANT)
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)
     Q_PROPERTY(QVariantList menuItems READ menuItems NOTIFY menuChanged)
     Q_PROPERTY(int menuIndex READ menuIndex NOTIFY menuChanged)
@@ -97,6 +103,13 @@ public:
     QObject *systems() const { return m_systems; }
     QObject *games() const { return m_games; }
     int gameCount() const { return m_games->rowCount(); }
+    bool cross() const { return m_cross; }
+    void setCross(bool c);
+    int section() const { return m_onSettings ? 0 : m_systemIndex + 1; }
+    int settingsRow() const { return m_settingsRow; }
+    QVariantList settingsPages() const;
+    Q_INVOKABLE void selectSection(int section);
+    Q_INVOKABLE void activateSettingsRow(int row);
     bool menuOpen() const { return m_menuOpen; }
     QVariantList menuItems() const { return m_menuItems; }
     int menuIndex() const { return m_menuIndex; }
@@ -122,6 +135,7 @@ signals:
     void gameIndexChanged();
     void gameChanged();
     void layoutChanged();
+    void sectionChanged();
     void menuChanged();
     void toastChanged();
     void dualChanged();
@@ -135,6 +149,8 @@ private:
     void setGame(int index);
     void moveGame(int delta, bool wrap);
     void jumpLetter(int dir);
+    void crossAction(const QString &name);
+    void toggleFavorite();
     void openMenu();
     void closeMenu();
     int currentGameId() const;
@@ -145,6 +161,8 @@ private:
     int m_systemIndex = 0, m_gameIndex = 0;
     int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
     bool m_gameHorizontal = false;
+    bool m_cross = false, m_onSettings = false;
+    int m_settingsRow = 0;
     QHash<QString, int> m_lastGame; // system -> game id
     bool m_menuOpen = false;
     QVariantList m_menuItems;

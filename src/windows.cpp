@@ -76,7 +76,7 @@ void WindowManager::settingChanged(const QString &key)
         m_layout = cfg->value(QStringLiteral("screens/layout"), QStringLiteral("auto"));
     m_swapped = cfg->flag(QStringLiteral("screens/swap"), false);
     if (key.isEmpty() || key.startsWith(QStringLiteral("screens/")) || key.startsWith(QStringLiteral("esde/"))
-        || key == u"general/theme" || key == u"general/scale" || key == u"general/logos")
+        || key == u"general/theme" || key == u"general/layout" || key == u"general/scale" || key == u"general/logos")
         m_apply.start();
 }
 
@@ -112,6 +112,7 @@ void WindowManager::build()
     qInfo("yukilaunch: screens: %s-> %s layout", qPrintable(names), dual ? "dual" : "single");
 
     Nav::instance()->setDual(dual);
+    Nav::instance()->setCross(false); // a layout that is a cross says so itself
     if (dual) {
         QList<QScreen *> pool = internal.size() >= 2 ? internal : screens;
         QScreen *top = byName(cfg->value(QStringLiteral("screens/top")));
@@ -147,7 +148,7 @@ QQuickWindow *WindowManager::create(const QString &role, QScreen *screen, int sl
     QObject *obj = comp.isReady() ? comp.create() : nullptr;
     auto *win = qobject_cast<QQuickWindow *>(obj);
     if (!win && !themed.isEmpty()) { // a broken theme must not leave the user without a window to change it in
-        qWarning("yukilaunch: the theme's %s.qml failed, using the built-in one: %s", qPrintable(role), qPrintable(comp.errorString()));
+        qWarning("yukilaunch: the layout's %s.qml failed, using the built-in one: %s", qPrintable(role), qPrintable(comp.errorString()));
         delete obj;
         QQmlComponent builtin(m_engine);
         builtin.loadFromModule("Yuki", role);

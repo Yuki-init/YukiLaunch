@@ -163,6 +163,7 @@ Nav *Nav::create(QQmlEngine *, QJSEngine *)
 Nav::Nav() : m_systems(new SystemModel(this)), m_games(new GameModel(this))
 {
     connect(Library::instance(), &Library::changed, this, &Nav::sync);
+    connect(this, &Nav::systemIndexChanged, this, &Nav::sectionChanged);
     m_toastTimer.setSingleShot(true);
     connect(&m_toastTimer, &QTimer::timeout, this, [this] {
         m_toast.clear();
@@ -193,6 +194,10 @@ void Nav::sync()
     m_gameIndex = gi >= 0 ? int(gi) : std::clamp(m_gameIndex, 0, std::max(0, gameCount() - 1));
     if (lib->systemCount() == 0 && m_view != u"systems") {
         m_view = QStringLiteral("systems");
+        emit viewChanged();
+    }
+    if (m_cross && lib->systemCount() > 0 && m_view != u"games") {
+        m_view = QStringLiteral("games");
         emit viewChanged();
     }
     emit systemIndexChanged();
@@ -388,6 +393,8 @@ void Nav::action(const QString &a)
     if (a == u"menu")
         return openMenu();
 
+    if (m_cross)
+        return crossAction(a);
     if (m_view == u"systems") {
         const int c = std::max(1, m_systemColumns);
         if (a == u"left" || a == u"prevSystem" || (c == 1 && a == u"up"))
@@ -436,13 +443,87 @@ void Nav::action(const QString &a)
         m_view = QStringLiteral("systems");
         emit viewChanged();
     } else if (a == u"favorite") {
-        const int id = currentGameId();
-        if (id >= 0) {
-            const bool on = !Library::instance()->game(id).favorite;
-            Library::instance()->setFavorite(id, on);
-            showToast(on ? QStringLiteral("Added to favorites") : QStringLiteral("Removed from favorites"));
-        }
+        toggleFavorite();
     }
+}
+
+void Nav::setCross(bool c)
+{
+    if (c == m_cross)
+        return;
+    m_cross = c;
+    m_onSettings = false;
+    if (c)
+        openSystem(m_systemIndex); // the games are always in view
+    emit layoutChanged();
+    emit sectionChanged();
+}
+
+QVariantList Nav::settingsPages() const
+{
+    return Settings::pageList();
+}
+
+void Nav::selectSection(int section)
+{
+    const int n = Library::instance()->systemCount() + 1;
+    section = ((section % n) + n) % n;
+    m_onSettings = section == 0;
+    if (section > 0)
+        selectSystem(section - 1);
+    emit sectionChanged();
+}
+
+void Nav::activateSettingsRow(int row)
+{
+    const QVariantList pages = settingsPages();
+    if (row < 0 || row >= pages.size())
+        return;
+    m_settingsRow = row;
+    emit sectionChanged();
+    Settings::instance()->open(pages[row].toMap().value(QStringLiteral("id")).toString(), true);
+}
+
+void Nav::crossAction(const QString &a)
+{
+    if (a == u"left")
+        return selectSection(section() - 1);
+    if (a == u"right")
+        return selectSection(section() + 1);
+    if (a == u"systems") // there and back
+        return selectSection(m_onSettings ? m_systemIndex + 1 : 0);
+    if (m_onSettings) {
+        const int n = int(settingsPages().size());
+        if (a == u"up" || a == u"down") {
+            m_settingsRow = (m_settingsRow + (a == u"up" ? n - 1 : 1)) % n;
+            emit sectionChanged();
+        } else if (a == u"accept") {
+            activateSettingsRow(m_settingsRow);
+        } else if (a == u"back") {
+            selectSection(m_systemIndex + 1);
+        }
+        return;
+    }
+    if (a == u"up" || a == u"down")
+        moveGame(a == u"up" ? -1 : 1, true);
+    else if (a == u"pageUp" || a == u"pageDown")
+        moveGame(a == u"pageUp" ? -std::max(1, m_pageSize) : std::max(1, m_pageSize), false);
+    else if (a == u"prevSystem" || a == u"nextSystem")
+        jumpLetter(a == u"prevSystem" ? -1 : 1);
+    else if (a == u"accept")
+        launchGame(m_gameIndex);
+    else if (a == u"favorite")
+        toggleFavorite();
+}
+
+void Nav::toggleFavorite()
+{
+    const int id = currentGameId();
+    if (id < 0)
+        return;
+    const bool on = !Library::instance()->game(id).favorite;
+    Library::instance()->setFavorite(id, on);
+    showToast(on ? QStringLiteral("Added to favorites") : QStringLiteral("Removed from favorites"));
 }
 
 void Nav::openMenu()
@@ -454,7 +535,7 @@ void Nav::openMenu()
         m_menuItems << QVariantMap{{QStringLiteral("id"), QLatin1String(id)}, {QStringLiteral("text"), text}};
     };
     const int id = currentGameId();
-    if (m_view == u"games" && id >= 0)
+    if (m_view == u"games" && !m_onSettings && id >= 0)
         add("favorite", Library::instance()->game(id).favorite ? QStringLiteral("Remove from favorites")
                                                                : QStringLiteral("Add to favorites"));
     if (m_dual)

@@ -5,6 +5,7 @@
 // SettingsPage.qml draws it. A new setting is one more row in page().
 #include <QAbstractListModel>
 #include <QObject>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 class QQmlEngine;
@@ -78,7 +79,9 @@ public:
     QString acceptHint() const;
     bool resettable() const;
 
-    void open(const QString &page = {}); // a top page's name, or empty for the first menu
+    // A top page's name, or empty for the first menu. direct: back closes the page instead of showing the first menu.
+    void open(const QString &page = {}, bool direct = false);
+    static QVariantList pageList(); // the first menu's pages: id, label, desc
     void action(const QString &name);
     Q_INVOKABLE void activate(int index); // a tap
     Q_INVOKABLE void close();

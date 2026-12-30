@@ -54,7 +54,7 @@ it, and tap the selected one to open or launch it. Drag the scrubber under the r
 the current letter shows while you drag.
 
 The dual layout always uses YukiLaunch's own look. ES-DE themes are laid out for one screen, so with
-`general/theme=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
+`general/layout=es-de` a dual-screen device ignores the theme. Docked to a TV, the single window uses it again.
 
 ## ES-DE compatibility (read-only)
 
@@ -99,9 +99,23 @@ Differences from ES-DE today:
 - `Single.qml`, `Top.qml`, `Bottom.qml`: replace a whole screen. They `import Yuki` and can use the same `Nav`,
   `Library`, `Units` and the built-in components.
 
+### Layouts
+
+`general/layout` is how the screens are arranged, apart from the colours (`general/theme`), so every layout works with
+every colour scheme. `yuki` is the built-in one. Others are folders in `layouts/` (`~/.local/share/yukilaunch/layouts`,
+then `/usr/share/yukilaunch/layouts`) with a `layout.json` (`name`) and any of `Single.qml`, `Top.qml` and `Bottom.qml`.
+What a layout does not bring, or what fails to load, is the built-in one's. A layout is QML that runs in YukiLaunch, so
+install only ones you trust.
+
+`layouts/cross` puts sections across (the settings, then every system) and the selected one's rows up and down. It sets
+`Nav.cross`: left and right change the section, up and down the row, L1/R1 page, L2/R2 jump by letter. One screen only.
+
+In the settings a layout is called a theme, and both are under Settings > Theme (and Appearance). An ES-DE theme is a
+layout too. An old `general/theme=es-de...` is read as `general/layout`.
+
 ### ES-DE themes
 
-`general/theme=es-de` uses the theme ES-DE is set to (`Theme` in es_settings.xml); `general/theme=es-de:<name>`
+`general/layout=es-de` uses the theme ES-DE is set to (`Theme` in es_settings.xml); `general/layout=es-de:<name>`
 picks one. Themes are looked for in `esde/themes_dir`, `<ES-DE home>/themes`, `$ESDE_RESOURCES_DIR/../themes`,
 `/usr/share/es-de/themes` and `/usr/local/share/es-de/themes`. Tested with linear-es-de, modern-es-de and
 slate-es-de (including its per-system folders).
@@ -139,6 +153,7 @@ its default, and About > Reset all settings clears the user's file.
 
 ```ini
 [general]
+layout=yuki        ; yuki, cross, es-de, es-de:<theme> or a folder in layouts/
 theme=default
 scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true

@@ -99,4 +99,4 @@ endif()
 
 include(GNUInstallDirs)
 install(TARGETS yukilaunch RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY themes DESTINATION ${CMAKE_INSTALL_DATADIR}/yukilaunch) # colour schemes: Settings > Appearance > Theme
+install(DIRECTORY themes layouts DESTINATION ${CMAKE_INSTALL_DATADIR}/yukilaunch) # Settings > Appearance: Colors, Layout

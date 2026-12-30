@@ -38,6 +38,10 @@ public:
     static QString userFile();
     // Installed YukiLaunch themes: folders with a theme.json, and the name it gives.
     static QList<QPair<QString, QString>> installedThemes();
+    // Installed layouts: folders in layouts/ with a layout.json, and the name it gives.
+    static QList<QPair<QString, QString>> installedLayouts();
+    // general/layout: "yuki", an installed layout, "es-de" or "es-de:<theme>"
+    QString layout() const { return value(QStringLiteral("general/layout"), QStringLiteral("yuki")); }
 
     qreal scale() const;
     QVariantMap theme() const { return m_theme; }
@@ -50,7 +54,7 @@ public:
     Q_INVOKABLE QUrl icon(const QString &name, const QString &color) const;
     // A system's logo: <logos dir or theme>/systems/<name>.svg|png, or an empty URL (cards then show the name).
     Q_INVOKABLE QUrl systemLogo(const QString &system) const;
-    // A QML file the theme overrides (Single.qml, Top.qml, Bottom.qml), or an empty URL.
+    // A QML file the layout or the theme brings (Single.qml, Top.qml, Bottom.qml), or an empty URL.
     QUrl themeQml(const QString &file) const;
 
 signals:

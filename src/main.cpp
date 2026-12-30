@@ -64,12 +64,12 @@ static int run(int argc, char *argv[])
     Library *lib = Library::instance();
     lib->setOverrides(p.value(homeOpt), p.value(romOpt), p.value(mediaOpt));
     const auto loadEsTheme = [lib] {
-        EsTheme::instance()->load(Config::instance()->value(QStringLiteral("general/theme"), QStringLiteral("default")),
+        EsTheme::instance()->load(Config::instance()->layout(),
                                   esde::paths(lib->homeSetting(), {}, {}).home);
     };
     loadEsTheme();
     QObject::connect(Config::instance(), &Config::valueChanged, &app, [loadEsTheme](const QString &key) {
-        if (key.isEmpty() || key == u"general/theme" || key.startsWith(QStringLiteral("esde/")))
+        if (key.isEmpty() || key == u"general/layout" || key.startsWith(QStringLiteral("esde/")))
             loadEsTheme();
     });
     Nav *nav = Nav::instance();
@@ -110,6 +110,8 @@ static int run(int argc, char *argv[])
                 out << "after " << a.trimmed() << ": view=" << nav->view()
                                     << " system=" << nav->system().value(QStringLiteral("name")).toString()
                                     << " game=" << nav->game().value(QStringLiteral("name")).toString();
+                if (nav->cross())
+                    out << " section=" << nav->section() << " row=" << nav->settingsRow();
                 if (Settings::instance()->isOpen())
                     out << " settings=" << Settings::instance()->title() << " > " << Settings::instance()->label();
                 out << Qt::endl;
