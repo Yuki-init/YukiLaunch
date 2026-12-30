@@ -1,0 +1,16 @@
+{
+    "name": "Rosé Pine Moon",
+    "colors": {
+        "bg": "#232136",
+        "bg2": "#393552",
+        "surface": "#2a273f",
+        "surface2": "#44415a",
+        "selection": "#4a4763",
+        "accent": "#ea9a97",
+        "text": "#e0def4",
+        "dim": "#9893b5",
+        "favorite": "#f6c177",
+        "danger": "#eb6f92",
+        "shade": "#cc0f0e18"
+    }
+}

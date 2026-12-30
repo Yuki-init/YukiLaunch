@@ -1,0 +1,16 @@
+{
+    "name": "Tokyo Night Day",
+    "colors": {
+        "bg": "#e1e2e7",
+        "bg2": "#d5d6db",
+        "surface": "#d5d6db",
+        "surface2": "#c1c4d3",
+        "selection": "#b7c1e3",
+        "accent": "#1d5fc4",
+        "text": "#2f3f77",
+        "dim": "#555e8c",
+        "favorite": "#80591c",
+        "danger": "#c4204f",
+        "shade": "#a62f3f77"
+    }
+}

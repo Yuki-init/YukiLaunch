@@ -1,0 +1,16 @@
+{
+    "name": "Catppuccin Mocha",
+    "colors": {
+        "bg": "#1e1e2e",
+        "bg2": "#313244",
+        "surface": "#313244",
+        "surface2": "#45475a",
+        "selection": "#45475a",
+        "accent": "#cba6f7",
+        "text": "#cdd6f4",
+        "dim": "#a6adc8",
+        "favorite": "#f9e2af",
+        "danger": "#f38ba8",
+        "shade": "#cc0d0d14"
+    }
+}

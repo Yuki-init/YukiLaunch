@@ -36,8 +36,8 @@ public:
     bool resetUserValue(const QString &key);
     bool resetAll();
     static QString userFile();
-    // Installed YukiLaunch themes: folders with a theme.json.
-    static QStringList installedThemes();
+    // Installed YukiLaunch themes: folders with a theme.json, and the name it gives.
+    static QList<QPair<QString, QString>> installedThemes();
 
     qreal scale() const;
     QVariantMap theme() const { return m_theme; }

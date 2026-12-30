@@ -1,0 +1,16 @@
+{
+    "name": "Rosé Pine",
+    "colors": {
+        "bg": "#191724",
+        "bg2": "#26233a",
+        "surface": "#1f1d2e",
+        "surface2": "#403d52",
+        "selection": "#403d52",
+        "accent": "#ebbcba",
+        "text": "#e0def4",
+        "dim": "#908caa",
+        "favorite": "#f6c177",
+        "danger": "#eb6f92",
+        "shade": "#cc0b0a10"
+    }
+}

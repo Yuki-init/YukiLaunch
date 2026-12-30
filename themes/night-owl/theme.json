@@ -1,0 +1,16 @@
+{
+    "name": "Night Owl",
+    "colors": {
+        "bg": "#011627",
+        "bg2": "#0b2942",
+        "surface": "#0b2942",
+        "surface2": "#1d3b53",
+        "selection": "#1d3b53",
+        "accent": "#82aaff",
+        "text": "#d6deeb",
+        "dim": "#7f98a8",
+        "favorite": "#ffcb8b",
+        "danger": "#ef5350",
+        "shade": "#cc000911"
+    }
+}

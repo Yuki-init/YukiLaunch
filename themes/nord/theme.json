@@ -1,0 +1,16 @@
+{
+    "name": "Nord",
+    "colors": {
+        "bg": "#2e3440",
+        "bg2": "#3b4252",
+        "surface": "#3b4252",
+        "surface2": "#4c566a",
+        "selection": "#4a5468",
+        "accent": "#88c0d0",
+        "text": "#eceff4",
+        "dim": "#a9b3c6",
+        "favorite": "#ebcb8b",
+        "danger": "#d8737d",
+        "shade": "#cc14171c"
+    }
+}

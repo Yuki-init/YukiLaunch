@@ -1,0 +1,16 @@
+{
+    "name": "Solarized Light",
+    "colors": {
+        "bg": "#fdf6e3",
+        "bg2": "#eee8d5",
+        "surface": "#eee8d5",
+        "surface2": "#dcd6c1",
+        "selection": "#c3d6cf",
+        "accent": "#1a6da8",
+        "text": "#46565c",
+        "dim": "#586e75",
+        "favorite": "#8f6a00",
+        "danger": "#c92b28",
+        "shade": "#a646565c"
+    }
+}

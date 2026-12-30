@@ -1,0 +1,16 @@
+{
+    "name": "Kanagawa",
+    "colors": {
+        "bg": "#1f1f28",
+        "bg2": "#2a2a37",
+        "surface": "#2a2a37",
+        "surface2": "#363646",
+        "selection": "#2d4f67",
+        "accent": "#7fb4ca",
+        "text": "#dcd7ba",
+        "dim": "#a09e92",
+        "favorite": "#e6c384",
+        "danger": "#e46876",
+        "shade": "#cc0d0d12"
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "name": "Rosé Pine Dawn",
+    "colors": {
+        "bg": "#faf4ed",
+        "bg2": "#fffaf3",
+        "surface": "#fffaf3",
+        "surface2": "#dfdad9",
+        "selection": "#dfdad9",
+        "accent": "#286983",
+        "text": "#575279",
+        "dim": "#6e6a86",
+        "favorite": "#a8660c",
+        "danger": "#b4637a",
+        "shade": "#a6575279"
+    }
+}

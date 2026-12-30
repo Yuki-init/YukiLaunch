@@ -39,7 +39,7 @@ the carousel or drag its scrubber.
 `tests/shots.sh [OUT] [profile...]` renders the launcher headless from the test library in `tests/fixtures`.
 It renders each device's screens in `tests/screens/*.json`, in the systems view and the games view, to
 `build/shots`. The test library uses fictional games with placeholder art, and each image comes in one size only.
-`tests/settings.sh` drives the settings menu and checks what it saves and applies. `--dry-run` prints launch commands instead of running them. `--actions down,down,accept` plays input once the
+`tests/themes.py` checks the colour schemes in `themes/`. `tests/settings.sh` drives the settings menu and checks what it saves and applies. `--dry-run` prints launch commands instead of running them. `--actions down,down,accept` plays input once the
 library has loaded.
 
 ### Memory against ES-DE

@@ -1,0 +1,16 @@
+{
+    "name": "Ayu Light",
+    "colors": {
+        "bg": "#f8f9fa",
+        "bg2": "#ffffff",
+        "surface": "#ffffff",
+        "surface2": "#e7eaed",
+        "selection": "#d3e1f5",
+        "accent": "#2a6fb0",
+        "text": "#4a4f55",
+        "dim": "#6b737c",
+        "favorite": "#b8720a",
+        "danger": "#d1383d",
+        "shade": "#a64a4f55"
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "name": "Catppuccin Macchiato",
+    "colors": {
+        "bg": "#24273a",
+        "bg2": "#363a4f",
+        "surface": "#363a4f",
+        "surface2": "#494d64",
+        "selection": "#494d64",
+        "accent": "#c6a0f6",
+        "text": "#cad3f5",
+        "dim": "#a5adcb",
+        "favorite": "#eed49f",
+        "danger": "#ed8796",
+        "shade": "#cc10111a"
+    }
+}

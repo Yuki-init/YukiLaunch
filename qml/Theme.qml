@@ -12,6 +12,7 @@ QtObject {
     readonly property color accent: colors.accent
     readonly property color text: colors.text
     readonly property color dim: colors.dim
+    readonly property color row: Qt.tint(dim, Qt.alpha(text, 0.19)) // unselected list rows: between dim and text
     readonly property color favorite: colors.favorite
     readonly property color danger: colors.danger
     readonly property color shade: colors.shade

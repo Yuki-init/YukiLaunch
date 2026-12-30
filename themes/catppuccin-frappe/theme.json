@@ -1,0 +1,16 @@
+{
+    "name": "Catppuccin Frappé",
+    "colors": {
+        "bg": "#303446",
+        "bg2": "#414559",
+        "surface": "#414559",
+        "surface2": "#51576d",
+        "selection": "#51576d",
+        "accent": "#ca9ee6",
+        "text": "#c6d0f5",
+        "dim": "#a5adce",
+        "favorite": "#e5c890",
+        "danger": "#e78284",
+        "shade": "#cc15171f"
+    }
+}

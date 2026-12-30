@@ -1,0 +1,16 @@
+{
+    "name": "One Light",
+    "colors": {
+        "bg": "#fafafa",
+        "bg2": "#f0f0f1",
+        "surface": "#f0f0f1",
+        "surface2": "#dcdce0",
+        "selection": "#c8d6fa",
+        "accent": "#3a69e0",
+        "text": "#383a42",
+        "dim": "#696c77",
+        "favorite": "#986801",
+        "danger": "#ca3a30",
+        "shade": "#a6383a42"
+    }
+}

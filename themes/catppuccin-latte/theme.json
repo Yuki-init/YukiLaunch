@@ -1,0 +1,16 @@
+{
+    "name": "Catppuccin Latte",
+    "colors": {
+        "bg": "#eff1f5",
+        "bg2": "#e6e9ef",
+        "surface": "#e6e9ef",
+        "surface2": "#ccd0da",
+        "selection": "#d6c4f6",
+        "accent": "#8839ef",
+        "text": "#4c4f69",
+        "dim": "#6c6f85",
+        "favorite": "#b56a0f",
+        "danger": "#d20f39",
+        "shade": "#a64c4f69"
+    }
+}

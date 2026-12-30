@@ -1,0 +1,16 @@
+{
+    "name": "Solarized Dark",
+    "colors": {
+        "bg": "#002b36",
+        "bg2": "#073642",
+        "surface": "#073642",
+        "surface2": "#0f4b59",
+        "selection": "#0f4b59",
+        "accent": "#2aa198",
+        "text": "#c3cbc4",
+        "dim": "#93a1a1",
+        "favorite": "#d2a000",
+        "danger": "#ee5f5b",
+        "shade": "#cc001318"
+    }
+}

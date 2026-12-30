@@ -1,0 +1,16 @@
+{
+    "name": "Gruvbox Light",
+    "colors": {
+        "bg": "#fbf1c7",
+        "bg2": "#f2e5bc",
+        "surface": "#ebdbb2",
+        "surface2": "#d5c4a1",
+        "selection": "#d5c4a1",
+        "accent": "#076678",
+        "text": "#3c3836",
+        "dim": "#665c54",
+        "favorite": "#af3a03",
+        "danger": "#9d0006",
+        "shade": "#a63c3836"
+    }
+}

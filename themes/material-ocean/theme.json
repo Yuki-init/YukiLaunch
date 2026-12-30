@@ -1,0 +1,16 @@
+{
+    "name": "Material Ocean",
+    "colors": {
+        "bg": "#0f111a",
+        "bg2": "#181a29",
+        "surface": "#1a1c25",
+        "surface2": "#2b3048",
+        "selection": "#2f3b61",
+        "accent": "#84ffff",
+        "text": "#c8d0ee",
+        "dim": "#8089ab",
+        "favorite": "#ffcb6b",
+        "danger": "#f07178",
+        "shade": "#cc06070b"
+    }
+}

@@ -146,14 +146,22 @@ static QStringList themeRoots()
             QStringLiteral("/usr/share/yukilaunch/themes/")};
 }
 
-QStringList Config::installedThemes()
+QList<QPair<QString, QString>> Config::installedThemes()
 {
-    QStringList out;
-    for (const QString &root : themeRoots())
-        for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name))
-            if (QFileInfo::exists(root + d + QStringLiteral("/theme.json")) && !out.contains(d))
-                out << d;
-    return out;
+    QMap<QString, QString> out; // by folder: a user's copy wins over the installed one
+    for (const QString &root : themeRoots()) {
+        for (const QString &d : QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            const QString file = root + d + QStringLiteral("/theme.json");
+            if (out.contains(d) || !QFileInfo::exists(file))
+                continue;
+            const QString name = readJson(file).value(QStringLiteral("name")).toString();
+            out.insert(d, name.isEmpty() ? d : name);
+        }
+    }
+    QList<QPair<QString, QString>> list;
+    for (auto it = out.cbegin(); it != out.cend(); ++it)
+        list << qMakePair(it.key(), it.value());
+    return list;
 }
 
 void Config::loadTheme()

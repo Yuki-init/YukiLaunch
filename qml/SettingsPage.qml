@@ -85,7 +85,7 @@ Rectangle {
                 width: Math.min(implicitWidth, row.width - right.width - Units.px(7))
                 text: row.label
                 size: 3.8
-                color: row.current ? Theme.text : Qt.tint(Theme.dim, "#30ffffff")
+                color: row.current ? Theme.text : Theme.row
                 font.bold: row.current
             }
             Row {

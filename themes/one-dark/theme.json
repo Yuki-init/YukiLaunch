@@ -1,0 +1,16 @@
+{
+    "name": "One Dark",
+    "colors": {
+        "bg": "#282c34",
+        "bg2": "#2f343e",
+        "surface": "#31363f",
+        "surface2": "#414855",
+        "selection": "#3e4451",
+        "accent": "#61afef",
+        "text": "#c5cad3",
+        "dim": "#8f97a5",
+        "favorite": "#e5c07b",
+        "danger": "#e06c75",
+        "shade": "#cc121317"
+    }
+}

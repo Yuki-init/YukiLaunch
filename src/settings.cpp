@@ -176,8 +176,7 @@ static Choices sameAsEsde()
 static Choices themeChoices()
 {
     Choices c = {{S("default"), S("Yuki (built-in)")}};
-    for (const QString &t : Config::installedThemes())
-        c << qMakePair(t, t);
+    c << Config::installedThemes();
     QStringList es;
     const QString home = esde::paths(Library::instance()->homeSetting(), {}, {}).home;
     for (const QString &root : esde::themeRoots(home, Config::instance()->value(S("esde/themes_dir"))))
@@ -252,7 +251,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
 
     } else if (f.page == u"appearance") {
         rows << choice(S("general/theme"), S("Theme"), themeChoices(), S("default"),
-                       S("YukiLaunch's own look, or an ES-DE theme. ES-DE themes only show on one screen."));
+                       S("YukiLaunch's look in many colors, or an ES-DE theme (one screen only)."));
         Choices sizes;
         for (int p = 70; p <= 160; p += 5)
             sizes << qMakePair(QString::number(p / 100.0), S("%1%").arg(p));

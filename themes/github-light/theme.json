@@ -1,0 +1,16 @@
+{
+    "name": "GitHub Light",
+    "colors": {
+        "bg": "#ffffff",
+        "bg2": "#f6f8fa",
+        "surface": "#f6f8fa",
+        "surface2": "#d8dee4",
+        "selection": "#b6dcff",
+        "accent": "#0969da",
+        "text": "#1f2328",
+        "dim": "#59636e",
+        "favorite": "#9a6700",
+        "danger": "#cf222e",
+        "shade": "#a61f2328"
+    }
+}

@@ -86,6 +86,10 @@ Differences from ES-DE today:
 
 ## Themes
 
+`themes/` has the popular colour schemes (Catppuccin, Solarized, Gruvbox, Nord, Dracula and more), installed to
+`/usr/share/yukilaunch/themes`. Each is only a `theme.json` with a `name` and colours: the layout is the built-in one.
+`tests/themes.py` checks that their text is readable. A few colours are lighter or darker than the scheme's own for that.
+
 `general/theme=<name>` looks in `~/.local/share/yukilaunch/themes/<name>/` and then `/usr/share/yukilaunch/themes/<name>/`:
 - `theme.json`: colours (merged key by key over the built-in ones), `font`, `radius` (in units), `backdrop`,
   `background` (an image in the theme folder).

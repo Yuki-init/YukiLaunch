@@ -1,0 +1,16 @@
+{
+    "name": "Ayu Dark",
+    "colors": {
+        "bg": "#0b0e14",
+        "bg2": "#131721",
+        "surface": "#131721",
+        "surface2": "#202733",
+        "selection": "#273747",
+        "accent": "#e6b450",
+        "text": "#bfbdb6",
+        "dim": "#7d8590",
+        "favorite": "#ffb454",
+        "danger": "#f07178",
+        "shade": "#cc040609"
+    }
+}

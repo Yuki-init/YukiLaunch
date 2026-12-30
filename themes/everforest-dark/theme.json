@@ -1,0 +1,16 @@
+{
+    "name": "Everforest Dark",
+    "colors": {
+        "bg": "#2d353b",
+        "bg2": "#343f44",
+        "surface": "#343f44",
+        "surface2": "#475258",
+        "selection": "#425047",
+        "accent": "#a7c080",
+        "text": "#d3c6aa",
+        "dim": "#9da9a0",
+        "favorite": "#dbbc7f",
+        "danger": "#e67e80",
+        "shade": "#cc14171a"
+    }
+}

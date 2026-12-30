@@ -1,0 +1,16 @@
+{
+    "name": "Tokyo Night Storm",
+    "colors": {
+        "bg": "#24283b",
+        "bg2": "#2f344d",
+        "surface": "#2f344d",
+        "surface2": "#414868",
+        "selection": "#364a82",
+        "accent": "#7dcfff",
+        "text": "#c0caf5",
+        "dim": "#949cc4",
+        "favorite": "#e0af68",
+        "danger": "#f7768e",
+        "shade": "#cc10121a"
+    }
+}

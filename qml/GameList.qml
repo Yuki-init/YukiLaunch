@@ -54,7 +54,7 @@ ListView {
             anchors.verticalCenter: parent.verticalCenter
             text: row.name
             size: list.touch ? 4.4 : 3.8
-            color: row.current ? Theme.text : Qt.tint(Theme.dim, "#30ffffff")
+            color: row.current ? Theme.text : Theme.row
             font.bold: row.current
         }
         YText {

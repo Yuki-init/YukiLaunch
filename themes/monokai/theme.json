@@ -1,0 +1,16 @@
+{
+    "name": "Monokai",
+    "colors": {
+        "bg": "#272822",
+        "bg2": "#33342c",
+        "surface": "#33342c",
+        "surface2": "#49483e",
+        "selection": "#49483e",
+        "accent": "#a6e22e",
+        "text": "#f8f8f2",
+        "dim": "#a8a38c",
+        "favorite": "#e6db74",
+        "danger": "#f92672",
+        "shade": "#cc11120f"
+    }
+}

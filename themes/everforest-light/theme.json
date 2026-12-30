@@ -1,0 +1,16 @@
+{
+    "name": "Everforest Light",
+    "colors": {
+        "bg": "#fdf6e3",
+        "bg2": "#f4f0d9",
+        "surface": "#f4f0d9",
+        "surface2": "#e0dcc7",
+        "selection": "#cdd9a5",
+        "accent": "#5f7400",
+        "text": "#4f5b62",
+        "dim": "#6b7880",
+        "favorite": "#a87400",
+        "danger": "#d13b38",
+        "shade": "#a64f5b62"
+    }
+}
