@@ -27,9 +27,8 @@ Without SDL3: `-DYUKI_GAMEPAD=OFF`, which leaves keyboard and touch.
 
 Keys: arrows, Enter (launch/open), Esc (back), F (favourite), M (menu), PgUp/PgDn, Tab/Shift+Tab (next/previous system).
 Pad: d-pad or left stick, A, B, X/Y (favourite), L/R (page), L2/R2 (system), Start (menu), Select (systems).
-A follows the label on the pad: on Nintendo-style pads A is the right button. Start > Swap A and B moves confirm to the
-other button (saved in `~/.config/yukilaunch/config.ini`). For pads SDL does not know, `[input] labels=nintendo` in
-`/etc/yukilaunch/config.ini` says A is the right button (TekNix sets it on boards with such a pad).
+Every pad is taken for a Nintendo-style one, with A on the right, unless Settings > Controls > Where the A button is
+says Xbox (`[input] labels=xbox`). Confirm with, next to it, moves confirm from A to B.
 Start > Restart YukiLaunch starts it over; there is no Quit, as it is the device's home screen.
 Start > Settings changes everything else: themes, text size, screens, controls, folders, lists and emulators.
 Touch: tap to select, tap again to open or launch. Every hint at the bottom is a button. On two screens, swipe

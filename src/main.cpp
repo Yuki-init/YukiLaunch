@@ -145,5 +145,5 @@ int main(int argc, char *argv[])
     qputenv(kRestarted, "1");
     execvp(args[0], args.data());
     perror("yukilaunch: restart");
-    return 1; // the session starts it again
+    return 1; // a failure, so that a session with Restart=on-failure starts it again
 }

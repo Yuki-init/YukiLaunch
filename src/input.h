@@ -1,9 +1,9 @@
 #pragma once
 // Input: keyboard (any window) and gamepads (SDL3, no SDL window) become Nav actions, with key repeat for held
-// directions. Touch and mouse are handled in QML. labels[action] says what to draw in the hint bar: the pad's own
-// button letters (SDL knows A on the right on Nintendo-style pads, A at the bottom on Xbox-style ones; input/labels
-// says so for pads SDL does not know) or key names. Confirm is on the button labelled A (input/confirm), or on the
-// other one when the user swapped A and B (input/swap_ab, the menu's "Swap A and B").
+// directions. Touch and mouse are handled in QML. labels[action] says what to draw in the hint bar: the pad's button
+// letters (Nintendo layout, A on the right, unless input/labels is xbox; what SDL reports is not used, as it takes
+// many handhelds' pads for Xbox ones) or key names. Confirm is on the button labelled A, or on
+// B when the user chose so (input/swap_ab, Settings > Controls > Confirm with).
 #include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
@@ -29,7 +29,6 @@ public:
     QVariantMap labels() const { return m_labels; }
     bool gamepad() const { return m_pads > 0; }
     bool swapAB() const;
-    void setSwapAB(bool on);
 
 signals:
     void labelsChanged();
@@ -55,8 +54,7 @@ private:
     int m_repeatFast = 35;   // after two seconds held
     int m_pads = 0;
     bool m_confirmEast = false;
-    bool m_nintendo = false;
-    bool m_padEast = false;  // SDL says the last pad has A on the right
+    bool m_nintendo = true;
     QString m_axisX, m_axisY; // directions held on the left stick
     bool m_lt = false, m_rt = false;
     QVariantMap m_labels;

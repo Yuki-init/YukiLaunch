@@ -41,6 +41,8 @@ void Config::loadIni(const QString &file, QHash<QString, QString> *into)
     QSettings s(file, QSettings::IniFormat);
     for (const QString &k : s.allKeys()) {
         const QVariant v = s.value(k);
+        if (k == u"input/labels" && v.toString() == u"auto") // an earlier version's default
+            continue;
         // an unquoted value with commas arrives as a list
         const QString text = v.typeId() == QMetaType::QStringList ? v.toStringList().join(u',') : v.toString();
         into->insert(k.contains(u'/') ? k : QStringLiteral("general/") + k, text);

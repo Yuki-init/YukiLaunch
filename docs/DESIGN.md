@@ -150,10 +150,9 @@ swap=false
 prefer_external=true
 
 [input]
-labels=auto        ; auto (SDL's) | nintendo (A on the right) | xbox: for pads SDL does not know
-confirm=auto       ; auto (the button labelled A) | south | east
+labels=nintendo    ; nintendo (A on the right, every pad's default) | xbox (A at the bottom)
 repeat=normal      ; scrolling speed while a direction is held: slow | normal | fast
-swap_ab=false      ; confirm on the other button: the menu's "Swap A and B" (saved in the user's config.ini)
+swap_ab=false      ; confirm with B instead of A
 
 [library]
 rom_dir=           ; empty, for these four: ES-DE's setting

@@ -74,7 +74,6 @@ void Input::poll()
         case SDL_EVENT_GAMEPAD_ADDED:
             if (SDL_Gamepad *pad = SDL_OpenGamepad(e.gdevice.which)) {
                 ++m_pads;
-                m_padEast = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
                 decide();
                 qInfo("yukilaunch: gamepad '%s', %s labels, confirm on the %s button", SDL_GetGamepadName(pad),
                       m_nintendo ? "Nintendo" : "Xbox", m_confirmEast ? "east" : "south");
@@ -197,11 +196,9 @@ bool Input::eventFilter(QObject *obj, QEvent *ev)
 void Input::decide()
 {
     const Config *c = Config::instance();
-    const QString labels = c->value(QStringLiteral("input/labels"), QStringLiteral("auto"));
-    m_nintendo = labels == u"nintendo" || (labels != u"xbox" && m_padEast);
-    const QString confirm = c->value(QStringLiteral("input/confirm"), QStringLiteral("auto"));
-    const bool east = confirm == u"east" || (confirm != u"south" && m_nintendo);
-    m_confirmEast = east != swapAB();
+    // Nintendo layout (A on the right) unless set to Xbox: handhelds have it, and SDL reports many of them as Xbox pads
+    m_nintendo = c->value(QStringLiteral("input/labels")) != u"xbox";
+    m_confirmEast = m_nintendo != swapAB(); // on A, or on B when swapped
     const QString repeat = c->value(QStringLiteral("input/repeat"), QStringLiteral("normal"));
     m_repeatDelay = repeat == u"slow" ? 550 : repeat == u"fast" ? 260 : 380;
     m_repeatEvery = repeat == u"slow" ? 120 : repeat == u"fast" ? 45 : 70;
@@ -212,11 +209,6 @@ void Input::decide()
 bool Input::swapAB() const
 {
     return Config::instance()->flag(QStringLiteral("input/swap_ab"), false);
-}
-
-void Input::setSwapAB(bool on)
-{
-    Config::instance()->setUserValue(QStringLiteral("input/swap_ab"), on ? QStringLiteral("true") : QStringLiteral("false"));
 }
 
 void Input::updateLabels()

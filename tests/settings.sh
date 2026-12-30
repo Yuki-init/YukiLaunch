@@ -30,6 +30,7 @@ wait10=$(printf 'none,%.0s' $(seq 10)) # 0.6 s: time for the windows to be rebui
 seed file '[general]\ntheme=Broken\nscale=1.33\n'
 seed reset '[input]\nswap_ab=true\nlabels=xbox\n'
 seed all '[general]\nclock24=false\n[input]\nlabels=xbox\n'
+seed auto '[input]\nlabels=auto\n'
 run scale :appearance "down,right,right,${wait10}down" &
 run clock :appearance down,down,accept &
 run theme :appearance "accept,down,accept,${wait10}up,down" &
@@ -40,6 +41,7 @@ run all :about up,accept,down,accept &
 run keep :about up,accept,accept &
 run romdir :library "accept,accept,${wait10}down" &
 run recent :library "down,down,down,down,down,right" &
+run auto :controls "down,right" &
 run emu :emulators "accept,down,accept" &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
@@ -72,6 +74,7 @@ ok "swap screens is saved, still two windows" "has swap '^swap=true$' && [ \$(gr
 ok "L2/R2 change page, back closes"           "log nav 'accept.*Appearance' && log nav 'nextSystem.*ES-DE theme >' && log nav 'after right: view=systems'"
 ok "one screen does not offer two"            "! has layout dual"
 ok "restart starts over once and keeps running" "[ \$(grep -c 'yukilaunch: restarting' $tmp/restart.out) = 1 ] && [ \$(grep -c 'systems, .*games (ROMs' $tmp/restart.out) = 2 ] && grep -q 'exit 124' $tmp/restart.out"
+ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."
 grep -hE 'qml.*(Error|Unable|undefined|loop)|TypeError|ReferenceError' "$tmp"/*.log | grep -v Broken | sort | uniq -c
 [ -n "${KEEP:-}" ] && cp -r "$tmp" "$KEEP"

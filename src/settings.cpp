@@ -25,7 +25,7 @@ static const QList<TopPage> &topPages()
         {S("appearance"), S("Appearance"), S("Theme, text size, clock and backgrounds.")},
         {S("esde"), S("ES-DE theme"), S("Options for ES-DE themes: variant, colors, text size and language.")},
         {S("screens"), S("Screens"), S("One or two screens, and which one YukiLaunch uses.")},
-        {S("controls"), S("Controls"), S("Button labels, which button confirms, and scrolling speed.")},
+        {S("controls"), S("Controls"), S("Which button confirms, where A is, and scrolling speed.")},
         {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
         {S("emulators"), S("Emulators"), S("The emulator each system starts its games with.")},
         {S("about"), S("About"), S("Version, files and resetting the settings.")},
@@ -308,13 +308,11 @@ QList<SettingRow> Settings::page(const Frame &f) const
         }
 
     } else if (f.page == u"controls") {
-        rows << toggle(S("input/swap_ab"), S("Swap A and B"), false, S("Moves confirm to the other button."));
-        rows << choice(S("input/confirm"), S("Confirm button"),
-                       {{S("auto"), S("The one labelled A")}, {S("east"), S("Right button")}, {S("south"), S("Bottom button")}},
-                       S("auto"), S("Which button confirms, before Swap A and B."));
-        rows << choice(S("input/labels"), S("Button labels"),
-                       {{S("auto"), S("Automatic")}, {S("nintendo"), S("Nintendo (A right)")}, {S("xbox"), S("Xbox (A bottom)")}},
-                       S("auto"), S("What the button hints show. Change this if they do not match your controller."));
+        rows << choice(S("input/swap_ab"), S("Confirm with"), {{S("false"), S("A")}, {S("true"), S("B")}}, S("false"),
+                       S("The other one goes back."));
+        rows << choice(S("input/labels"), S("Where the A button is"),
+                       {{S("nintendo"), S("On the right (Nintendo)")}, {S("xbox"), S("At the bottom (Xbox)")}},
+                       S("nintendo"), S("Set this to match the letters on your controller."));
         SettingRow speed = choice(S("input/repeat"), S("Scrolling speed"),
                                   {{S("slow"), S("Slow")}, {S("normal"), S("Normal")}, {S("fast"), S("Fast")}}, S("normal"),
                                   S("How fast lists move while a direction is held."));

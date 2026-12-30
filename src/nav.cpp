@@ -1,6 +1,5 @@
 #include "nav.h"
 #include "config.h"
-#include "input.h"
 #include "launcher.h"
 #include "library.h"
 #include "settings.h"
@@ -460,8 +459,6 @@ void Nav::openMenu()
                                                                : QStringLiteral("Add to favorites"));
     if (m_dual)
         add("swap", QStringLiteral("Swap screens"));
-    if (Input::instance()->gamepad())
-        add("swapab", Input::instance()->swapAB() ? QStringLiteral("Swap A and B: on") : QStringLiteral("Swap A and B: off"));
     add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
     add("restart", QStringLiteral("Restart YukiLaunch"));
@@ -492,11 +489,6 @@ void Nav::activateMenu(int index)
         Settings::instance()->open();
     } else if (id == u"swap") {
         emit swapScreensRequested();
-    } else if (id == u"swapab") {
-        Input *in = Input::instance();
-        in->setSwapAB(!in->swapAB());
-        showToast(QStringLiteral("%1 confirms, %2 goes back").arg(in->labels().value(QStringLiteral("accept")).toString(),
-                                                                in->labels().value(QStringLiteral("back")).toString()));
     } else if (id == u"reload") {
         showToast(QStringLiteral("Reloading games…"));
         Library::instance()->reload();
