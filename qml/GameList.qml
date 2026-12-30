@@ -63,7 +63,7 @@ ListView {
             anchors.rightMargin: Units.px(2.5)
             anchors.verticalCenter: parent.verticalCenter
             visible: list.collection
-            width: visible ? Math.min(implicitWidth, row.width * 0.35) : 0
+            width: list.collection ? Math.min(implicitWidth, row.width * 0.35) : 0
             text: row.systemName
             size: 2.8
             muted: true

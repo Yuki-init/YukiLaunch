@@ -31,7 +31,7 @@ struct Game
 
 struct System
 {
-    enum Kind { Real, Favorites, Recent };
+    enum Kind { Real, Favorites, Recent, MostPlayed, Custom };
     Kind kind = Real;
     esde::SystemDef def;
     QString dir;
@@ -105,6 +105,7 @@ private:
     esde::Paths m_paths;
     esde::FindRules m_rules;
     QList<System> m_real;
+    QList<QPair<QString, QStringList>> m_collections; // ES-DE's custom ones: name, paths
     QList<System> m_systems; // collections first, then real systems
     QList<Game> m_games;
     bool m_loading = false;

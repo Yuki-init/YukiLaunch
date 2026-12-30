@@ -111,6 +111,13 @@ go sorto none --system snes --game 0 --set library/sort=oldest --set library/fav
 ( XDG_CONFIG_HOME="$tmp/pocket" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rgds.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --set general/layout=pocket --system snes --actions left,right,accept,down,right,back,menu > "$tmp/pocket.log" 2>&1
   echo "exit $?" >> "$tmp/pocket.log" ) &
+mkdir -p "$tmp/cES"; cp -r "$tmp/ES-DE/." "$tmp/cES"; mkdir -p "$tmp/cES/collections"
+printf '%%ROMPATH%%/snes/Winter Wolves (World).sfc\n%s/gba/Saltwind.gba\n%%ROMPATH%%/snes/gone.sfc\n' "$here/fixtures/ROMs" > "$tmp/cES/collections/custom-Cozy.cfg"
+cp "$tmp/cES/collections/custom-Cozy.cfg" "$tmp/cES/collections/custom-Off.cfg"
+sed -i '/CollectionSystemsCustom/d' "$tmp/cES/settings/es_settings.xml"; echo '<string name="CollectionSystemsCustom" value="Cozy,Missing" />' >> "$tmp/cES/settings/es_settings.xml"
+( XDG_CONFIG_HOME="$tmp/coll" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/cES" \
+    --rom-dir "$here/fixtures/ROMs" --system collection-Cozy --view games --set library/show_most_played=true --actions none,down,down,prevSystem > "$tmp/coll.log" 2>&1
+  echo "exit $?" >> "$tmp/coll.log" ) &
 SCREEN=rgds run swap :screens "up,accept,${wait10}up" &
 run nav "" "nextSystem,accept,nextSystem,back,back,right" &
 run layout :screens "right,right" &
@@ -163,6 +170,7 @@ ok "sorting by year, both ways"                "a=\$(grep -o 'game=.*' $tmp/sort
 ok "search: finds, launches, shows the game"   "log search \"search='br' matches=2 on results 1\" && log search 'launch: .*Brass Comet 2' && log search 'after accept: view=games system=snes game=Brass Comet 2'"
 ok "surprise: another game of the open list"   "log surprise 'after accept: view=games system=gba' && ! log surprise 'after accept:.*game=Coral Circuit'"
 ok "pocket: two grids on two screens"          "log pocket 'after down: view=games system=snes game=Echo Valley' && log pocket 'after back: view=systems' && ! grep -q 'qml failed' $tmp/pocket.log"
+ok "ES-DE collections and most played"        "log coll 'after none:.*system=collection-Cozy game=Saltwind' && log coll 'after down:.*Winter Wolves' && [ \$(grep -c 'after down:.*Saltwind' $tmp/coll.log) = 1 ] && log coll 'after prevSystem:.*system=mostplayed'"
 ok "colors under Theme too"                    "log oldes 'settings=Theme > Menu colors' && log cross 'settings=Theme > Theme'"
 ok "an old labels=auto means Nintendo"           "has auto '^labels=xbox$'"
 ok "every run ended by itself"                "! grep -L 'exit 0' $tmp/*.log | grep -q ."

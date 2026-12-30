@@ -77,13 +77,15 @@ QVariant SystemModel::data(const QModelIndex &index, int role) const
     case LogoRole: return Config::instance()->systemLogo(s.def.name).toString();
     case IconRole:
         return s.kind == System::Favorites ? QStringLiteral("star")
-             : s.kind == System::Recent    ? QStringLiteral("clock")
+             : s.kind == System::Recent || s.kind == System::MostPlayed ? QStringLiteral("clock")
+             : s.kind == System::Custom    ? QStringLiteral("collection")
                                            : Config::systemIcon(s.def.name);
     case FavoritesRole:
         return int(std::count_if(s.games.begin(), s.games.end(), [lib](int id) { return lib->game(id).favorite; }));
     case KindRole:
         return s.kind == System::Favorites ? QStringLiteral("favorites")
              : s.kind == System::Recent    ? QStringLiteral("recent")
+             : s.kind != System::Real      ? QStringLiteral("collection")
                                            : QStringLiteral("system");
     }
     return {};
