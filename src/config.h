@@ -42,6 +42,12 @@ public:
     static QString userFile();
     // Installed YukiLaunch themes: folders with a theme.json, and the name it gives.
     static QList<QPair<QString, QString>> installedThemes();
+    // Those of them that bring wallpapers: presets, also looked for in ~/Themes/Presets.
+    static QList<QPair<QString, QString>> installedPresets();
+    // A theme's wallpaper for a screen this many times as wide as high: its 16x9, 4x3 or 1x1 picture, the nearest it
+    // has. For the lower of two screens, one ending in -bottom goes before the others.
+    static QString wallpaperOf(const QString &theme, qreal aspect, bool bottom);
+    Q_INVOKABLE QUrl themeWallpaper(qreal aspect, bool bottom = false) const;
     // Installed layouts: folders in layouts/ with a layout.json, and the name it gives.
     static QList<QPair<QString, QString>> installedLayouts();
     // general/layout: "yuki" or an installed layout
@@ -77,6 +83,7 @@ private:
     void loadIni(const QString &file, QHash<QString, QString> *into);
     void applied(const QString &key);
     void loadTheme();
+    static QString themeFolder(const QString &name); // empty: not installed
     QUrl picture(const QString &key) const; // empty if it is not set or gone
 
     QHash<QString, QString> m_values; // what applies now

@@ -8,6 +8,7 @@
 #include <QQmlEngine>
 #include <QSettings>
 #include <QStandardPaths>
+#include <cmath>
 
 static const QString kBuiltin = QStringLiteral(":/qt/qml/Yuki/");
 
@@ -153,8 +154,11 @@ static QVariantMap readJson(const QString &file)
 // kind: "themes" or "layouts"
 static QStringList dataRoots(const QString &kind)
 {
-    return {QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/") + kind + u'/',
-            QStringLiteral("/usr/share/yukilaunch/") + kind + u'/'};
+    QStringList roots = {QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/yukilaunch/") + kind + u'/',
+                         QStringLiteral("/usr/share/yukilaunch/") + kind + u'/'};
+    if (kind == u"themes") // where one's own are easy to find and copy to
+        roots.prepend(QDir::homePath() + QStringLiteral("/Themes/Presets/"));
+    return roots;
 }
 
 // The folders of a kind that hold a certain file, with the name that file gives.
@@ -181,6 +185,67 @@ QList<QPair<QString, QString>> Config::installedThemes()
     return installed(QStringLiteral("themes"), QStringLiteral("theme.json"));
 }
 
+QString Config::themeFolder(const QString &name)
+{
+    if (name.isEmpty() || name == u"default")
+        return {};
+    QStringList dirs;
+    if (QDir::isAbsolutePath(name))
+        dirs << name;
+    for (const QString &root : dataRoots(QStringLiteral("themes")))
+        dirs << root + name;
+    for (const QString &d : dirs)
+        if (QFileInfo::exists(d + QStringLiteral("/theme.json")))
+            return d;
+    return {};
+}
+
+static QString wallpaperIn(const QString &dir, qreal aspect, bool bottom)
+{
+    if (dir.isEmpty())
+        return {};
+    static const QList<QPair<QString, qreal>> shapes = {{QStringLiteral("16x9"), 16 / 9.0}, {QStringLiteral("4x3"), 4 / 3.0}, {QStringLiteral("1x1"), 1}};
+    QString best;
+    qreal off = 1e9;
+    for (const auto &[name, shape] : shapes) {
+        for (const QString &end : {QStringLiteral("-bottom"), QString()}) {
+            if (!end.isEmpty() && !bottom)
+                continue;
+            for (const char *type : {".webp", ".png", ".jpg", ".jpeg"}) {
+                const QString f = dir + u'/' + name + end + QLatin1String(type);
+                // how much of the picture is cut off, and any made for the lower screen before all others
+                const qreal o = std::abs(std::log(shape / std::max(0.1, aspect))) + (bottom && end.isEmpty() ? 100 : 0);
+                if (o < off && QFileInfo::exists(f)) {
+                    off = o;
+                    best = f;
+                }
+            }
+        }
+    }
+    return best;
+}
+
+QString Config::wallpaperOf(const QString &theme, qreal aspect, bool bottom)
+{
+    return wallpaperIn(themeFolder(theme), aspect, bottom);
+}
+
+QUrl Config::themeWallpaper(qreal aspect, bool bottom) const
+{
+    const QString f = wallpaperIn(m_themeDir, aspect, bottom);
+    return f.isEmpty() ? QUrl() : QUrl::fromLocalFile(f);
+}
+
+QList<QPair<QString, QString>> Config::installedPresets()
+{
+    QList<QPair<QString, QString>> list;
+    for (const auto &t : installedThemes())
+        if (!wallpaperOf(t.first, 1, false).isEmpty())
+            list << t;
+    std::sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second.localeAwareCompare(b.second) < 0; });
+    return list;
+}
+
 QList<QPair<QString, QString>> Config::installedLayouts()
 {
     return installed(QStringLiteral("layouts"), QStringLiteral("layout.json"));
@@ -193,17 +258,7 @@ void Config::loadTheme()
     m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("default"));
     m_themeDir.clear();
     if (m_themeName != u"default") {
-        QStringList dirs;
-        if (QDir::isAbsolutePath(m_themeName))
-            dirs << m_themeName;
-        for (const QString &root : dataRoots(QStringLiteral("themes")))
-            dirs << root + m_themeName;
-        for (const QString &d : dirs) {
-            if (QFileInfo::exists(d + QStringLiteral("/theme.json"))) {
-                m_themeDir = d;
-                break;
-            }
-        }
+        m_themeDir = themeFolder(m_themeName);
         if (m_themeDir.isEmpty())
             qWarning("yukilaunch: theme '%s' not found, using the built-in one", qPrintable(m_themeName));
     }

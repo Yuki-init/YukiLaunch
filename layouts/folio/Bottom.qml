@@ -10,7 +10,7 @@ Window {
     Binding { target: Nav; property: "tileRows"; value: Config.tileRows }
     Binding { target: Nav; property: "pageSize"; value: Config.tileRows * (tiles.item ? tiles.item.columns : 3) }
 
-    Wallpaper { anchors.fill: parent; picture: Config.wallpaperBottom }
+    Wallpaper { anchors.fill: parent; picture: Config.wallpaperBottom; lower: true }
     Loader { // a fresh one for each view, so that neither keeps its pictures in memory for nothing
         id: tiles
         anchors.top: toolbar.bottom
@@ -32,10 +32,10 @@ Window {
             property string text
             signal tapped
             height: buttons.height
-            color: press.pressed ? "#ffffff" : "#d9cdeeea"
-            border.color: "#80ffffff"
+            color: Qt.alpha(press.pressed ? Theme.selection : Theme.surface2, 0.9)
+            border.color: Qt.alpha(Theme.dim, 0.35)
             border.width: Units.px(0.3)
-            YText { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Units.px(2)); text: wide.text; size: 5; color: "#2b5d5a" }
+            YText { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - Units.px(2)); text: wide.text; size: 5 }
             TapHandler { id: press; onTapped: wide.tapped() }
         }
         Wide { width: parent.width * 0.33; text: win.games ? "Back" : "Menu"; onTapped: Nav.action(win.games ? "back" : "menu") }

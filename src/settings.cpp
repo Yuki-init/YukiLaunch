@@ -198,7 +198,7 @@ static const QStringList &pictureTypes()
 
 static SettingRow pictureFile(const QString &key, const QString &label, const QString &desc)
 {
-    SettingRow r = folder(key, label, S("From the colors"), desc);
+    SettingRow r = folder(key, label, Config::wallpaperOf(Config::instance()->value(S("general/theme")), 1, false).isEmpty() ? S("From the colors") : S("From the preset"), desc);
     r.files = true;
     if (const QString v = Config::instance()->value(key); !v.isEmpty())
         r.value = QFileInfo(v).fileName();
@@ -210,9 +210,33 @@ static Choices sameAsEsde()
     return {{S(""), S("Same as ES-DE")}, {S("true"), S("On")}, {S("false"), S("Off")}};
 }
 
-static Choices colorChoices()
+// Presets are colour themes with wallpapers: a row of their own, and not among the colours.
+static void colorRows(QList<SettingRow> *rows)
 {
-    return Choices{{S("default"), S("Yuki")}} + Config::installedThemes();
+    const Choices presets = Config::installedPresets();
+    const QString now = Config::instance()->value(S("general/theme"), S("default"));
+    bool inUse = false;
+    for (const auto &p : presets)
+        inUse = inUse || p.first == now;
+    if (!presets.isEmpty()) {
+        SettingRow r = choice(S("general/theme"), S("Preset"), Choices{{S("default"), S("None")}} + presets, S("default"),
+                              S("Colors and wallpapers that belong together. Your own are in Themes/Presets in the home folder."));
+        if (!inUse)
+            r.value = S("None");
+        r.changed = r.changed && inUse;
+        r.listOnly = true;
+        *rows << r;
+    }
+    Choices colors = {{S("default"), S("Yuki")}};
+    for (const auto &t : Config::installedThemes())
+        if (!presets.contains(t))
+            colors << t;
+    SettingRow r = choice(S("general/theme"), S("Colors"), colors, S("default"), S("Works with every theme."));
+    if (inUse) {
+        r.value = S("From the preset");
+        r.changed = false;
+    }
+    *rows << r;
 }
 
 static Choices screenChoices(const QString &key)
@@ -347,7 +371,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
     } else if (f.page == u"quick") {
         rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
                        S("How the screens are arranged."));
-        rows << choice(S("general/theme"), S("Colors"), colorChoices(), S("default"), S("Works with every theme."));
+        colorRows(&rows);
         rows.last().listOnly = rows.first().listOnly = true; // a look at the list, not a rebuild for each step
         rows << pictureFile(S("general/wallpaper_top"), S("Top wallpaper"), S("Your own picture for the top screen."));
         rows << pictureFile(S("general/wallpaper_bottom"), S("Bottom wallpaper"), S("Your own picture for the touch screen."));
@@ -369,7 +393,7 @@ QList<SettingRow> Settings::page(const Frame &f) const
     } else if (f.page == u"appearance") {
         rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
                        S("How the screens are arranged. A theme made for one screen is not used on two, nor the other way round."));
-        rows << choice(S("general/theme"), S("Colors"), colorChoices(), S("default"), S("Works with every theme."));
+        colorRows(&rows);
         Choices sizes;
         for (int p = 70; p <= 160; p += 5)
             sizes << qMakePair(QString::number(p / 100.0), S("%1%").arg(p));
@@ -644,6 +668,10 @@ QUrl Settings::preview() const
     const SettingRow *r = current();
     if (!r || m_stack.isEmpty())
         return {};
+    if (m_stack.last().page == u"choose" && m_stack.last().row.id == u"general/theme") {
+        const QString f = Config::wallpaperOf(r->id, 4 / 3.0, false);
+        return f.isEmpty() ? QUrl() : QUrl::fromLocalFile(f);
+    }
     if (r->kind == SettingRow::Option && r->id.startsWith(u"file:"))
         return QUrl::fromLocalFile(r->desc);
     if (r->files && QFileInfo(esde::expandHome(Config::instance()->value(r->id))).isFile())
@@ -701,6 +729,10 @@ void Settings::set(const QString &key, const QString &value)
         Device::setBrightness(value.toInt());
         return refresh();
     }
+    if (key == u"general/theme" && !Config::wallpaperOf(value, 1, false).isEmpty()) // a preset comes with its own
+        for (const QString &w : {S("general/wallpaper_top"), S("general/wallpaper_bottom")})
+            if (Config::instance()->isUserSet(w))
+                Config::instance()->resetUserValue(w);
     if (!Config::instance()->setUserValue(key, value))
         Nav::instance()->showToast(S("Couldn't save to %1").arg(shortPath(Config::userFile())));
     refresh();

@@ -110,6 +110,11 @@ go sorto none --system snes --game 0 --set library/sort=oldest --set library/fav
 mkdir -p "$tmp/pics"; cp "$(find "$here/fixtures/ES-DE/downloaded_media" -name '*.png' | head -1)" "$tmp/pics/sky.png"
 folio() { local n=$1 actions=$2; shift 2; XDG_CONFIG_HOME="$tmp/$n" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rgds.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --set general/layout=folio --set media/photo_dir="$tmp/pics" --system snes --actions "$actions" "$@" > "$tmp/$n.log" 2>&1; echo "exit $?" >> "$tmp/$n.log"; }
+# a preset in the home folder: picked, it brings its wallpapers in place of one's own
+mkdir -p "$tmp/phome/Themes/Presets/dusk"; cp "$tmp/pics/sky.png" "$tmp/phome/Themes/Presets/dusk/4x3.png"; cp "$tmp/pics/sky.png" "$tmp/phome/Themes/Presets/dusk/16x9.png"
+echo '{"name":"Dusk","colors":{"accent":"#ff8800"}}' > "$tmp/phome/Themes/Presets/dusk/theme.json"
+seed preset "[general]\nlayout=folio\nwallpaper_top=$tmp/pics/sky.png\ntile_rows=3\n"
+HOME=$tmp/phome SCREEN=rgds run preset :appearance "down,accept,down,accept,${wait10}down" &
 folio foltiles "right,down,down,left,up,up,right,right,accept,back" --view games &
 folio folquick "up,up,accept,down,down,accept,down,down,accept,back" &
 folio folsize "up,up,right,right,right,right,right,right,right,accept,back" &
@@ -252,6 +257,7 @@ ok "surprise: another game of the open list"   "log surprise 'after accept: view
 ok "pocket: two grids on two screens"          "log pocket 'after down: view=games system=snes game=Echo Valley' && log pocket 'after back: view=systems' && ! grep -q 'qml failed' $tmp/pocket.log"
 ok "folio: tiles by column, shortcuts above"   "[ \"\$(sed -n 's/^after \\([a-z]*\\):.*game=\\(.*\\)/\\1 \\2/p' $tmp/foltiles.log | head -6 | uniq -f1 | wc -l)\" -ge 4 ] && log foltiles 'after accept: view=games system=favorites' && ! grep -q 'qml failed' $tmp/foltiles.log"
 ok "folio: a picture for the top screen"       "log folquick 'settings=Quick settings > Top wallpaper' && has folquick '^wallpaper_top=.*/pics/sky.png$' && log folquick 'exit 0'"
+ok "a preset: colours, and its own wallpapers"  "log preset 'settings=Preset > Dusk' && has preset '^theme=dusk$' && ! has preset wallpaper_top && has preset '^tile_rows=3$' && log preset 'after down:.*Appearance > Colors' && ! grep -q 'qml failed' $tmp/preset.log"
 ok "folio: smaller tiles"                      "has folsize '^tile_rows=3$'"
 ok "ES-DE collections and most played"        "log coll 'after none:.*system=collection-Cozy game=Saltwind' && log coll 'after down:.*Winter Wolves' && [ \$(grep -c 'after down:.*Saltwind' $tmp/coll.log) = 1 ] && log coll 'after prevSystem:.*system=mostplayed'"
 g=$tmp/dgmenu/yukilaunch/launch.log

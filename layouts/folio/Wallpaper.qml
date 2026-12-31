@@ -1,11 +1,12 @@
 import QtQuick
 import Yuki
 
-// The user's picture for this screen, or the colours' own background with a few soft shapes.
+// The user's picture for this screen, the preset's, or the colours' own background with a few soft shapes.
 Item {
     id: root
     property url picture
-    Background { anchors.fill: parent }
+    property bool lower: false
+    Background { anchors.fill: parent; wallpaper: false }
     Item {
         anchors.fill: parent
         clip: true
@@ -24,5 +25,5 @@ Item {
             }
         }
     }
-    ArtImage { id: art; anchors.fill: parent; source: root.picture; fillMode: Image.PreserveAspectCrop }
+    ArtImage { id: art; anchors.fill: parent; source: root.picture.toString() || root.width < 1 || root.height < 1 ? root.picture : Config.themeWallpaper(root.width / root.height, root.lower); fillMode: Image.PreserveAspectCrop }
 }

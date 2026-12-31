@@ -142,13 +142,13 @@ Item {
         width: Units.px(20)
         height: width
         radius: width / 2
-        color: push.pressed ? "#f2ffffff" : "#b8ffffff"
+        color: Qt.alpha(Theme.surface, push.pressed ? 0.95 : 0.75)
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             x: arrow.dir < 0 ? parent.width / 2 + Units.px(1.6) : parent.width / 2 - width - Units.px(1.6)
             name: "back"
             mirror: arrow.dir > 0
-            color: "#3aa7a0"
+            color: Theme.accent
             size: 5.4
         }
         // a screenful along, less one column to keep one's place

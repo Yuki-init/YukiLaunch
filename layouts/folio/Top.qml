@@ -13,7 +13,7 @@ Window {
     Rectangle { // the status row
         width: parent.width
         height: Units.px(9.5)
-        color: "#c4ffffff"
+        color: Qt.alpha(Theme.surface, 0.82)
         Rectangle {
             id: badge
             x: Units.px(2)
@@ -36,25 +36,25 @@ Window {
             anchors.leftMargin: Units.px(3)
             anchors.verticalCenter: parent.verticalCenter
             spacing: Units.px(1)
-            Icon { name: "gamepad"; size: 5; color: "#8a6a12"; anchors.verticalCenter: parent.verticalCenter }
-            YText { text: win.games ? (Nav.gameIndex + 1) + "/" + Nav.gameCount : Nav.system.count || 0; size: 4.4; color: "#3c3f4a"; anchors.verticalCenter: parent.verticalCenter }
+            Icon { name: "gamepad"; size: 5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+            YText { text: win.games ? (Nav.gameIndex + 1) + "/" + Nav.gameCount : Nav.system.count || 0; size: 4.4; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
         }
         Row {
             anchors.right: parent.right
             anchors.rightMargin: Units.px(2.5)
             anchors.verticalCenter: parent.verticalCenter
             spacing: Units.px(2.6)
-            Icon { visible: Player.music; name: Player.paused ? "pause" : "music"; size: 4.4; color: "#3c3f4a"; anchors.verticalCenter: parent.verticalCenter }
-            YText { text: Device.date; size: 4.4; color: "#3c3f4a"; anchors.verticalCenter: parent.verticalCenter }
-            YText { text: Device.time; size: 4.4; color: "#3c3f4a"; anchors.verticalCenter: parent.verticalCenter }
+            Icon { visible: Player.music; name: Player.paused ? "pause" : "music"; size: 4.4; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            YText { text: Device.date; size: 4.4; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+            YText { text: Device.time; size: 4.4; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
             Rectangle { // battery
                 visible: Device.battery >= 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: Units.px(9)
                 height: Units.px(5)
                 radius: Units.px(1)
-                color: "#ffffff"
-                border.color: "#3c3f4a"
+                color: Theme.surface
+                border.color: Theme.text
                 border.width: Units.px(0.5)
                 Rectangle {
                     x: Units.px(0.9)

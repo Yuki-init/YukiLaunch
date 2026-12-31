@@ -135,6 +135,18 @@ of the open list or, from the systems page, of all of them.
 - `Single.qml`, `Top.qml`, `Bottom.qml`: replace a whole screen. They `import Yuki` and can use the same `Nav`,
   `Library`, `Units` and the built-in components.
 
+### Presets
+
+A preset is a theme with wallpapers next to its `theme.json`: `16x9`, `4x3` and `1x1` (`.webp`, `.png` or `.jpg`), and
+if wanted the same with `-bottom` for the lower of two screens. Each screen gets the nearest shape there is, cut to fit;
+one picture is enough. Presets are also looked for in `~/Themes/Presets/<name>/`, and have a row of their own in the
+settings. Picking one drops the user's own wallpapers. Most layouts write straight on the background, so they show the
+wallpaper dimmed; `folio` shows it as it is.
+
+`tools/presets-from-omarchy.py THEME_FOLDER...` makes presets from Omarchy themes (`colors.toml`, `backgrounds/`): it cuts
+the pictures around what is drawn on them, and moves colours just enough to pass the checks of `tests/themes.py`.
+Presets with artwork that is not ours to give stay out of this repository.
+
 ### Layouts
 
 `general/layout` is how the screens are arranged, apart from the colours (`general/theme`), so every layout works with
