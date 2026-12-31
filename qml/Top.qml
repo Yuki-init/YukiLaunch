@@ -109,4 +109,24 @@ Window {
             }
         }
     }
+    Rectangle { // the store below: the selected game, large
+        anchors.fill: parent
+        color: Theme.bg
+        visible: Store.open
+        StoreDetails {
+            anchors.fill: parent
+            anchors.margins: Units.px(5)
+            horizontal: true
+            visible: Store.page === "games" && Store.game.id !== undefined
+        }
+        Column {
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            spacing: Units.px(3)
+            visible: Store.page !== "games"
+            YText { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Game store"; size: 6.5; font.bold: true }
+            YText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; size: 4.4; muted: true
+                    text: "The games of your own RomM server, to download to this device." }
+        }
+    }
 }

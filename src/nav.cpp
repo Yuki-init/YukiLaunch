@@ -8,6 +8,7 @@
 #include "power.h"
 #include "search.h"
 #include "settings.h"
+#include "store.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -170,6 +171,10 @@ Nav::Nav() : m_systems(new SystemModel(this)), m_games(new GameModel(this))
 {
     connect(Library::instance(), &Library::changed, this, &Nav::sync);
     connect(this, &Nav::systemIndexChanged, this, &Nav::sectionChanged);
+    connect(this, &Nav::gameChanged, this, [this] {
+        const int id = currentGameId();
+        m_gamePath = id >= 0 && id < Library::instance()->gameCount() ? Library::instance()->game(id).path : QString();
+    });
     connect(Media::instance(), &Media::kindsChanged, this, [this] {
         m_onMedia = -1; // the sections moved
         emit sectionsChanged();
@@ -194,7 +199,7 @@ void Nav::sync()
 {
     const Library *lib = Library::instance();
     const QString sysName = m_systemName; // the list is the new one already: the index says nothing about the old one
-    const int gameId = currentGameId();
+    const int gameId = m_gamePath.isEmpty() ? -1 : lib->idOfPath(m_gamePath); // a scan gives new ids
     m_systems->reset();
     int si = sysName.isEmpty() ? -1 : lib->indexOfSystem(sysName);
     if (si < 0)
@@ -312,12 +317,12 @@ void Nav::setSystem(int index, bool keepView)
         return;
     index = ((index % n) + n) % n;
     if (const int id = currentGameId(); id >= 0 && m_systemIndex < n)
-        m_lastGame.insert(lib->system(m_systemIndex).def.name, id);
+        m_lastGame.insert(lib->system(m_systemIndex).def.name, lib->game(id).path);
     m_systemIndex = index;
     m_systemName = Library::instance()->system(index).def.name;
     const System &s = lib->system(index);
     m_games->setIds(s.games);
-    const qsizetype gi = m_games->ids().indexOf(m_lastGame.value(s.def.name, -1));
+    const qsizetype gi = m_games->ids().indexOf(lib->idOfPath(m_lastGame.value(s.def.name)));
     m_gameIndex = gi >= 0 ? int(gi) : 0;
     emit systemIndexChanged();
     emit gameIndexChanged();
@@ -423,6 +428,8 @@ void Nav::action(const QString &a)
         return Media::instance()->action(a);
     if (Search::instance()->isOpen())
         return Search::instance()->action(a);
+    if (Store::instance()->isOpen())
+        return Store::instance()->action(a);
     if (m_menuOpen) {
         const int n = int(m_menuItems.size());
         if (a == u"up" || a == u"left")
@@ -775,6 +782,8 @@ void Nav::addMainEntries(const std::function<void(const char *, const QString &)
         add("search", QStringLiteral("Find a game"));
         add("surprise", QStringLiteral("Surprise me"));
     }
+    if (Config::instance()->flag(QStringLiteral("romm/menu"), true))
+        add("store", QStringLiteral("Game store"));
     add("settings", QStringLiteral("Settings"));
     add("reload", QStringLiteral("Reload games"));
     add("restart", QStringLiteral("Restart YukiLaunch"));
@@ -851,6 +860,8 @@ void Nav::run(const QString &id)
         Player::instance()->stop();
     } else if (id == u"search") {
         Search::instance()->open();
+    } else if (id == u"store") {
+        Store::instance()->open();
     } else if (id == u"surprise") {
         surprise();
     } else if (id == u"swap") {
@@ -922,6 +933,8 @@ void Nav::start(const QString &view, const QString &system, int game)
         openSystem(m_systemIndex);
     else if (view == u"search")
         Search::instance()->open();
+    else if (view == u"store")
+        Store::instance()->open();
     else if (view.startsWith(u"settings"))
         Settings::instance()->open(view.section(u':', 1));
 }
