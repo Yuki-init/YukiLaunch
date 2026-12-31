@@ -1,4 +1,5 @@
 {
     "name": "Cover grid",
-    "backdrop": false
+    "backdrop": false,
+    "colors": "basic-black"
 }

@@ -19,6 +19,6 @@ QtObject {
     readonly property string font: Config.theme.font || Qt.application.font.family
     readonly property real radius: Config.theme.radius   // in units
     readonly property bool backdrop: Config.theme.backdrop
-    // a colour of its own for each system, from its name: for tiles with white on them
-    function tile(name) { let h = 35; for (const c of name || "") h = (h * 127 + c.charCodeAt(0)) % 9973; return Qt.hsla(h * 0.61803 % 1, 0.62, 0.38, 1) }
+    // a colour for each system by its place in the row, those side by side far apart: for tiles with white on them
+    function tile(index) { return Qt.hsla((0.58 + index * 0.61803) % 1, 0.62, 0.38, 1) }
 }

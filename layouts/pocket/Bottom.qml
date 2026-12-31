@@ -180,9 +180,10 @@ Window {
         anchors.bottomMargin: Units.px(1.5)
         x: Units.px(9)
         height: Units.px(12)
-        spacing: Units.px(3.4)
+        spacing: Math.min(Units.px(3.4), Math.floor((win.width - Units.px(30) - keys.count * Units.px(10)) / Math.max(1, keys.count - 1))) // clear of the corner
         Repeater {
-            model: [["list:favorites", "star", "#d99a00"], ["list:recent", "clock", "#1d9a78"], ["search", "search", "#d9731a"]].concat(
+            id: keys
+            model: [["list:favorites", "star", "#d99a00"], ["list:recent", "clock", "#1d9a78"], ["search", "search", "#d9731a"]].concat(Config.store ? [["store", "store", "#d23c46"]] : [],
                    Media.kinds.map(k => ["media:" + k.id, k.icon, { music: "#c94a93", video: "#cc4444" }[k.id] || "#3579cc"]), [["settings", "sliders", "#6a5ac0"]])
             delegate: Item {
                 id: shortcut

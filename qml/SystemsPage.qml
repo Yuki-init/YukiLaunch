@@ -8,10 +8,11 @@ Item {
     readonly property real tile: Units.px(36)
     readonly property real above: Math.round((height - Units.px(100)) * 0.4) // more room above on a tall screen
     readonly property bool onRow: Nav.toolbarIndex < 0
-    readonly property var looks: ({ "search": ["search", "Find a game", "#2fb344"], "surprise": ["shuffle", "Surprise me", "#f0483e"],
+    readonly property var looks: ({ "search": ["search", "Find a game", "#2fb344"], "surprise": ["shuffle", "Surprise me", "#f0a020"],
         "media:music": ["music", "Music", "#e0559b"], "media:video": ["video", "Videos", "#f08a24"], "media:photo": ["photo", "Photos", "#3b82f0"],
+        "store": ["store", "Game store", "#ff5a4e"],
         "settings": ["sliders", "Settings", ""], "power": ["power", "Power", ""] })
-    readonly property var ids: ["search", "surprise"].concat(Media.kinds.map(k => "media:" + k.id), ["settings", "power"])
+    readonly property var ids: ["search", "surprise"].concat(Config.store ? ["store"] : [], Media.kinds.map(k => "media:" + k.id), ["settings", "power"])
     Binding { target: Nav; property: "toolbar"; value: page.ids }
     Component.onCompleted: Nav.toolbarBelow = true
 
@@ -103,7 +104,7 @@ Item {
                 width: page.tile
                 height: width
                 scale: press.pressed ? 0.96 : 1
-                readonly property color base: logoArt.ready ? Theme.surface : Theme.tile(card.name)
+                readonly property color base: logoArt.ready ? Theme.surface : Theme.tile(card.index)
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.lighter(face.base, 1.14) }
                     GradientStop { position: 1; color: face.base }
@@ -141,7 +142,7 @@ Item {
         id: dock
         anchors.horizontalCenter: parent.horizontalCenter
         y: page.above + Units.px(68)
-        spacing: Units.px(2.4)
+        spacing: Units.px(page.ids.length > 7 ? 1.6 : 2.4)
         Repeater {
             model: page.ids
             delegate: Item {
@@ -150,7 +151,7 @@ Item {
                 required property int index
                 readonly property var look: page.looks[modelData] || ["menu", "", ""]
                 readonly property bool current: Nav.toolbarIndex === index
-                width: Units.px(11)
+                width: Math.min(Units.px(11), Math.floor((page.width - Units.px(10)) / page.ids.length - dock.spacing))
                 height: width
                 Rectangle {
                     anchors.centerIn: parent

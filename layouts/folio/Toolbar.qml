@@ -6,11 +6,11 @@ import Yuki
 Item {
     id: bar
     readonly property var looks: ({
-        "quick": ["sliders", "#ffffff", "Quick settings"], "search": ["search", "#e08a1e", "Find a game"],
+        "quick": ["sliders", "#ffffff", "Quick settings"], "search": ["search", "#e08a1e", "Find a game"], "store": ["store", "#d8434e", "Game store"],
         "list:favorites": ["star", "#e2ad00", "Favorites"], "list:recent": ["clock", "#23a884", "Recently played"],
         "media:music": ["music", "#d2559b", "Music"], "media:video": ["video", "#cf4b4b", "Videos"], "media:photo": ["photo", "#3f86d8", "Photos"],
         "list:tools": ["tools", "#5a9e32", "Tools"], "bigger": ["tile-one", "#ffffff", "Bigger tiles"], "smaller": ["tile-four", "#ffffff", "Smaller tiles"] })
-    readonly property var ids: ["quick", "search", "list:favorites", "list:recent"].concat(Media.kinds.map(k => "media:" + k.id), ["list:tools", "bigger", "smaller"])
+    readonly property var ids: ["quick", "search"].concat(Config.store ? ["store"] : [], ["list:favorites", "list:recent"], Media.kinds.map(k => "media:" + k.id), ["list:tools", "bigger", "smaller"])
     readonly property string label: Nav.toolbarIndex < 0 ? "" : (looks[ids[Nav.toolbarIndex]] || ["", "", ""])[2]
     Binding { target: Nav; property: "toolbar"; value: bar.ids }
     height: Units.px(13)
@@ -20,7 +20,7 @@ Item {
         property string what
         property bool corner: false
         readonly property bool current: Nav.toolbarIndex >= 0 && bar.ids[Nav.toolbarIndex] === what
-        width: Units.px(12)
+        width: corner ? Units.px(12) : Math.min(Units.px(12), Math.floor((bar.width - Units.px(42)) / (bar.ids.length - 3)))
         height: bar.height
         opacity: what === "bigger" && Config.tileRows === 1 || what === "smaller" && Config.tileRows === 3 ? 0.4 : 1
         Rectangle { // an outline of white keeps the icon readable on any wallpaper

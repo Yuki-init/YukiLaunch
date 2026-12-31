@@ -84,6 +84,12 @@ done
     --rom-dir "$here/fixtures/ROMs" --set general/layout=channels --view games --system snes --game 0 \
     --actions left,up,right,right,right,down,right,left,pageDown,down,down,down,right,right,pageDown,pageUp,nextSystem > "$tmp/pages.log" 2>&1
   echo "exit $?" >> "$tmp/pages.log" ) &
+# the built-in row of systems, and the shortcuts under it; a store that is switched off has none
+for s in on off; do
+    ( XDG_CONFIG_HOME="$tmp/dock$s" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" --rom-dir "$here/fixtures/ROMs" --system snes \
+        $([ $s = on ] || echo --set romm/menu=false) --actions up,right,down,right,up,left,down,right,right,accept,none > "$tmp/dock$s.log" 2>&1
+      echo "exit $?" >> "$tmp/dock$s.log" ) &
+done
 # a layout's own colours, unless others are chosen: the top left pixel of a screenshot
 mkdir -p "$tmp/dcolors/yukilaunch"; ln -s "$here/../layouts" "$here/../themes" "$tmp/dcolors/yukilaunch/"
 for c in auto default nord; do
@@ -127,9 +133,10 @@ mkdir -p "$tmp/phome/Themes/Presets/dusk"; cp "$tmp/pics/sky.png" "$tmp/phome/Th
 echo '{"name":"Dusk","colors":{"accent":"#ff8800"}}' > "$tmp/phome/Themes/Presets/dusk/theme.json"
 seed preset "[general]\nlayout=folio\nwallpaper_top=$tmp/pics/sky.png\ntile_rows=3\n"
 HOME=$tmp/phome SCREEN=rgds run preset :appearance "down,accept,down,accept,${wait10}down" &
-folio foltiles "right,down,down,left,up,up,right,right,accept,back" --view games &
+folio folstore "up,up,right,right,accept,none" &
+folio foltiles "right,down,down,left,up,up,right,right,right,accept,back" --view games &
 folio folquick "up,up,accept,down,down,accept,down,down,accept,back" &
-folio folsize "up,up,right,right,right,right,right,right,right,accept,back" &
+folio folsize "up,up,right,right,right,right,right,right,right,right,accept,back" &
 mkdir -p "$tmp/cES"; cp -r "$tmp/ES-DE/." "$tmp/cES"; mkdir -p "$tmp/cES/collections"
 printf '%%ROMPATH%%/snes/Winter Wolves (World).sfc\n%s/gba/Saltwind.gba\n%%ROMPATH%%/snes/gone.sfc\n' "$here/fixtures/ROMs" > "$tmp/cES/collections/custom-Cozy.cfg"
 cp "$tmp/cES/collections/custom-Cozy.cfg" "$tmp/cES/collections/custom-Off.cfg"
@@ -268,6 +275,8 @@ done
 pages='Frostbite Rally|Frostbite Rally|Moss Knight|Aurora Drift (World)|Brass Comet 2 (World)|Hollow Lantern (World)|Sable Skies (World)|Hollow Lantern (World)|Winter Wolves (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Juniper Jump (World)|Coral Circuit|'
 ok "pages of tiles: across, short rows, the ends"   "[ \"\$(sed -n 's/^after .*game=//p' $tmp/pages.log | head -17 | tr '\n' '|')\" = \"\$pages\" ] && ! grep -q 'Single.qml failed' $tmp/pages.log"
 ok "a layout's own colours, or the chosen ones"   "[ \$(pixel auto) = fbfcfd ] && [ \$(pixel default) = 16203a ] && [ \$(pixel nord) != 16203a ] && [ \$(pixel nord) != fbfcfd ]"
+ok "yuki: a row of systems, shortcuts under it"     "log dockon 'after up: view=systems system=snes' && [ \$(grep -c 'system=gba' $tmp/dockon.log) = 4 ] && log dockon 'after left: view=systems system=snes'"
+ok "the store: a shortcut, unless switched off"    "log dockon 'after accept:.* store=' && log folstore 'after accept:.* store=' && ! grep -q ' store=' $tmp/dockoff.log"
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"

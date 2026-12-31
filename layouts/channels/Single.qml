@@ -83,7 +83,7 @@ Window {
         tile: Channel {
             id: s
             readonly property var sys: filled ? (Nav.systems.revision, Nav.systems.get(parent.index)) : ({})
-            base: logo.ready || !filled ? Theme.surface : Theme.tile(sys.name)
+            base: logo.ready || !filled ? Theme.surface : Theme.tile(parent ? parent.index : 0)
             ArtImage { id: logo; anchors.fill: parent; anchors.margins: Units.px(2.4); source: s.sys.logo || "" }
             Icon {
                 visible: s.filled && !logo.ready
@@ -281,6 +281,16 @@ Window {
             icon: win.games ? "back" : "yuki"
             key: win.games ? "back" : "menu"
             onTapped: Nav.action(win.games ? "back" : "menu")
+        }
+        Icon { // the store, small beside the button
+            visible: Config.store && !win.games
+            x: Units.px(20.2)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Units.px(3.4)
+            name: "store"
+            color: Theme.accent
+            size: 5
+            TapHandler { margin: Units.px(1.5); onTapped: Nav.run("store") }
         }
         Round {
             anchors.right: parent.right

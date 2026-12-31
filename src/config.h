@@ -23,6 +23,7 @@ class Config : public QObject
     Q_PROPERTY(QUrl wallpaperTop READ wallpaperTop NOTIFY valueChanged)
     Q_PROPERTY(QUrl wallpaperBottom READ wallpaperBottom NOTIFY valueChanged)
     Q_PROPERTY(int tileRows READ tileRows NOTIFY valueChanged)
+    Q_PROPERTY(bool store READ store NOTIFY valueChanged) // whether to offer the game store: Nav.run("store")
 
 public:
     static Config *instance();
@@ -56,6 +57,7 @@ public:
     qreal scale() const;
     QUrl wallpaperTop() const { return picture(QStringLiteral("general/wallpaper_top")); }
     QUrl wallpaperBottom() const { return picture(QStringLiteral("general/wallpaper_bottom")); }
+    bool store() const { return flag(QStringLiteral("romm/menu"), true); }
     int tileRows() const { return qBound(1, value(QStringLiteral("general/tile_rows"), QStringLiteral("2")).toInt(), 3); }
     QVariantMap theme() const { return m_theme; }
     QString themeName() const { return m_themeName; }

@@ -188,6 +188,9 @@ their games on a black one. `layouts/minimal` is two plain lists: the lightest.
 `layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): pages of square tiles to touch, and the selected one among
 the others above them.
 
+The built-in one, `yuki`, is a row of square tiles with round shortcuts under it (`Nav.toolbar` with `Nav.toolbarBelow`),
+after the Switch's HOME Menu. A layout with shortcuts has one for the game store while `Config.store` is true.
+
 Pages of tiles are `PageGrid`, with the layout's own `tile`, and `Nav.pageRows` for the pad: left and right go on to the
 page beside, up and down stay on theirs, L1/R1 turn it. Only the page in view and its neighbours are in memory.
 

@@ -81,6 +81,7 @@ Window {
         height: tabs.height
         spacing: Units.px(3.4)
         Icon { visible: Player.music; anchors.verticalCenter: parent.verticalCenter; name: Player.paused ? "pause" : "music"; size: 4 }
+        Icon { visible: Config.store; anchors.verticalCenter: parent.verticalCenter; name: "store"; size: 4.6; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("store") } }
         Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 4.4; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("search") } }
         Icon { anchors.verticalCenter: parent.verticalCenter; name: "sliders"; size: 4.4; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("settings") } }
         Battery { visible: Device.battery >= 0; anchors.verticalCenter: parent.verticalCenter }
