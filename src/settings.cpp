@@ -227,7 +227,7 @@ static void colorRows(QList<SettingRow> *rows)
         r.listOnly = true;
         *rows << r;
     }
-    Choices colors = {{S("auto"), S("Made for the theme")}, {S("default"), S("Yuki")}};
+    Choices colors = {{S("auto"), S("Made for the theme")}, {S("default"), S("Midnight")}};
     for (const auto &t : Config::installedThemes())
         if (!presets.contains(t))
             colors << t;

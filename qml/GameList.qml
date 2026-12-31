@@ -18,10 +18,10 @@ ListView {
     highlightMoveVelocity: -1
     highlightResizeDuration: 0
     highlight: Rectangle {
-        color: Theme.selection
+        color: list.touch ? Theme.selection : Theme.surface
         radius: Units.px(Theme.radius)
         border.color: Theme.accent
-        border.width: list.activeFocus ? Units.px(0.3) : 0
+        border.width: list.touch ? 0 : Units.px(0.5)
     }
     onHeightChanged: Nav.pageSize = Math.max(1, Math.floor(height / rowH) - 1)
     Component.onCompleted: positionViewAtIndex(currentIndex, ListView.Center)
@@ -54,8 +54,8 @@ ListView {
             anchors.verticalCenter: parent.verticalCenter
             text: row.name
             size: list.touch ? 4.4 : 3.8
-            color: row.current ? Theme.text : Theme.row
-            font.bold: row.current
+            color: !row.current ? Theme.row : list.touch ? Theme.text : Theme.accent
+            font.bold: row.current && list.touch
         }
         YText {
             id: sys

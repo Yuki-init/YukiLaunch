@@ -95,6 +95,8 @@ class Nav : public QObject
     Q_PROPERTY(int pageRows MEMBER m_pageRows NOTIFY layoutChanged)
     // A row of shortcuts above the tiles, reached with up: the layout's list of ids for run()
     Q_PROPERTY(QStringList toolbar MEMBER m_toolbar NOTIFY layoutChanged)
+    // The shortcuts are below the systems, reached with down, in a layout whose systems are one row
+    Q_PROPERTY(bool toolbarBelow MEMBER m_toolbarBelow NOTIFY layoutChanged)
     Q_PROPERTY(int toolbarIndex READ toolbarIndex NOTIFY toolbarIndexChanged) // -1: the tiles have the focus
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)
     Q_PROPERTY(QVariantList menuItems READ menuItems NOTIFY menuChanged)
@@ -140,7 +142,7 @@ public:
     Q_INVOKABLE void selectGame(int index);
     Q_INVOKABLE void launchGame(int index);
     Q_INVOKABLE void activateMenu(int index);
-    // A menu entry's id, or: quick (short settings), list:favorites, list:recent, list:tools, bigger, smaller
+    // A menu entry's id, or: quick (short settings), power, list:favorites, list:recent, list:tools, bigger, smaller
     Q_INVOKABLE void run(const QString &id);
     Q_INVOKABLE void showToast(const QString &text);
 
@@ -176,6 +178,7 @@ private:
     void toggleFavorite();
     bool tileAction(const QString &name);
     bool pageAction(const QString &name);
+    bool rowAction(const QString &name);
     void setToolbarIndex(int i);
     void openList(const QString &which);
     void openMenu();
@@ -192,6 +195,7 @@ private:
     bool m_gameHorizontal = false;
     int m_tileRows = 0, m_pageRows = 0, m_toolbarIndex = -1;
     QStringList m_toolbar;
+    bool m_toolbarBelow = false;
     bool m_cross = false, m_onSettings = false;
     int m_onMedia = -1; // the kind (Media.kinds) that is the section
     int m_settingsRow = 0;

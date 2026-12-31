@@ -4,6 +4,7 @@ import QtQuick
 Row {
     id: bar
     property var hints: []   // [{ key: "accept", text: "Launch" }, ...]
+    property bool solid: false
     spacing: Units.px(3.5)
     Repeater {
         model: bar.hints
@@ -17,13 +18,14 @@ Row {
                 spacing: Units.px(1.4)
                 ButtonGlyph {
                     anchors.verticalCenter: parent.verticalCenter
+                    solid: bar.solid
                     label: Input.labels[modelData.key] || "?"
                 }
                 YText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.text
                     size: 3.2
-                    muted: true
+                    muted: !bar.solid
                 }
             }
             TapHandler { onTapped: Nav.action(modelData.key) }

@@ -16,21 +16,19 @@ Item {
             id: back
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: Units.px(0.5)
-            name: "back"
-            color: Theme.dim
-            size: 4.4
+            name: Nav.system.icon || "gamepad"
+            size: 5.4
             TapHandler { onTapped: Nav.action("back") }
         }
         YText {
             id: title
             anchors.left: back.right
-            anchors.leftMargin: Units.px(1.2)
+            anchors.leftMargin: Units.px(2.4)
             anchors.verticalCenter: back.verticalCenter
             // shrinks (and elides) before it reaches the count and the status bar
-            width: Math.min(implicitWidth, header.width - back.width - count.width - status.width - Units.px(6))
+            width: Math.min(implicitWidth, header.width - back.width - count.width - status.width - Units.px(8))
             text: Nav.system.fullName || ""
             size: 4.6
-            font.bold: true
         }
         YText {
             id: count
@@ -49,11 +47,25 @@ Item {
         }
     }
 
+    component Line: Rectangle { x: Units.px(3); width: page.width - 2 * x; height: Math.max(1, Units.px(0.25)); color: Theme.dim; opacity: 0.7 }
+    Line { y: header.height }
+    Line { id: floor; anchors.bottom: hints.top; anchors.bottomMargin: Units.px(0.6) }
+    Rectangle { // between the list and the details
+        visible: page.sideBySide
+        x: body.x + list.width + Units.px(2)
+        y: body.y
+        width: Math.max(1, Units.px(0.2))
+        height: body.height
+        color: Theme.dim
+        opacity: 0.35
+    }
+
     Item {
         id: body
         anchors.top: header.bottom
-        anchors.bottom: hints.top
-        anchors.bottomMargin: Units.px(1)
+        anchors.topMargin: Units.px(2)
+        anchors.bottom: floor.top
+        anchors.bottomMargin: Units.px(2)
         x: page.margin
         width: parent.width - 2 * page.margin
 
@@ -75,14 +87,16 @@ Item {
 
     HintBar {
         id: hints
-        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.rightMargin: page.margin
         anchors.bottom: parent.bottom
-        anchors.margins: Units.px(3)
+        anchors.bottomMargin: Units.px(0.8)
+        solid: true
         hints: [
-            { key: "accept", text: "Launch" },
-            { key: "back", text: "Back" },
+            { key: "menu", text: "Options" },
             { key: "favorite", text: Nav.game.favorite ? "Unfavorite" : "Favorite" },
-            { key: "menu", text: "Menu" }
+            { key: "back", text: "Back" },
+            { key: "accept", text: "Start" }
         ]
     }
 }

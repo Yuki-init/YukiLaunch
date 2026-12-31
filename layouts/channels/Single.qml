@@ -83,9 +83,7 @@ Window {
         tile: Channel {
             id: s
             readonly property var sys: filled ? (Nav.systems.revision, Nav.systems.get(parent.index)) : ({})
-            // a colour of its own, from its name
-            readonly property real hue: { let h = 7; for (const c of sys.name || "") h = (h * 31 + c.charCodeAt(0)) % 9973; return h * 0.61803 % 1 }
-            base: logo.ready || !filled ? Theme.surface : Qt.hsla(hue, 0.55, 0.36, 1)
+            base: logo.ready || !filled ? Theme.surface : Theme.tile(sys.name)
             ArtImage { id: logo; anchors.fill: parent; anchors.margins: Units.px(2.4); source: s.sys.logo || "" }
             Icon {
                 visible: s.filled && !logo.ready

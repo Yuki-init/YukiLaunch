@@ -259,7 +259,7 @@ void Config::loadTheme()
     const QVariantMap layoutJson = layoutFolder.isEmpty() ? QVariantMap() : readJson(layoutFolder + QStringLiteral("/layout.json"));
     m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("auto"));
     if (m_themeName == u"auto") { // the colours the layout was made with, if they are installed
-        const QString own = layoutJson.value(QStringLiteral("colors")).toString();
+        const QString own = layoutFolder.isEmpty() ? QStringLiteral("basic-black") : layoutJson.value(QStringLiteral("colors")).toString();
         m_themeName = themeFolder(own).isEmpty() ? QStringLiteral("default") : own;
     }
     m_themeDir.clear();

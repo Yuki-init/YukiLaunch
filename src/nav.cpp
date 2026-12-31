@@ -447,6 +447,8 @@ void Nav::action(const QString &a)
         return;
     if (m_pageRows > 0 && pageAction(a))
         return;
+    if (m_toolbarBelow && m_view == u"systems" && rowAction(a))
+        return;
     if (m_view == u"systems") {
         const int c = std::max(1, m_systemColumns);
         if (a == u"left" || a == u"prevSystem" || (c == 1 && a == u"up"))
@@ -506,6 +508,7 @@ void Nav::resetLayout()
     setCross(false);
     m_tileRows = m_pageRows = 0;
     m_toolbar.clear();
+    m_toolbarBelow = false;
     setToolbarIndex(-1);
     emit layoutChanged();
 }
@@ -560,6 +563,28 @@ bool Nav::tileAction(const QString &a)
     }
     if (to != i)
         games ? setGame(to) : setSystem(to, true);
+    return true;
+}
+
+// A row of systems with the shortcuts under it. False: not one of its directions.
+bool Nav::rowAction(const QString &a)
+{
+    const int n = int(m_toolbar.size());
+    if (m_toolbarIndex < 0) {
+        if (a == u"down" && n > 0)
+            setToolbarIndex(0);
+        return a == u"down" || a == u"up";
+    }
+    if (a == u"left" || a == u"right")
+        setToolbarIndex((m_toolbarIndex + (a == u"left" ? n - 1 : 1)) % n);
+    else if (a == u"up" || a == u"back")
+        setToolbarIndex(-1);
+    else if (a == u"accept")
+        run(m_toolbar.value(m_toolbarIndex));
+    else if (a != u"down" && a != u"favorite") {
+        setToolbarIndex(-1);
+        return false;
+    }
     return true;
 }
 
@@ -799,6 +824,8 @@ void Nav::run(const QString &id)
     } else if (id == u"options") {
         if (const int g = currentGameId(); g >= 0)
             Settings::instance()->openGame(Library::instance()->game(g).path);
+    } else if (id == u"power") {
+        showPowerMenu(true);
     } else if (id == u"settings") {
         Settings::instance()->open();
     } else if (id == u"quick") {

@@ -1,0 +1,18 @@
+{
+    "name": "Basic Black",
+    "colors": {
+        "bg": "#2d2d2d",
+        "bg2": "#2d2d2d",
+        "surface": "#3b3b3b",
+        "surface2": "#505050",
+        "selection": "#2b5963",
+        "accent": "#27d3ea",
+        "text": "#ffffff",
+        "dim": "#b4b4b4",
+        "favorite": "#ffcc4d",
+        "danger": "#ff8f8f",
+        "shade": "#cc101010"
+    },
+    "radius": 0.8,
+    "backdrop": false
+}
