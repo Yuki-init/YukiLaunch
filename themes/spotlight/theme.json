@@ -1,0 +1,17 @@
+{
+    "name": "Spotlight",
+    "colors": {
+        "bg": "#05070c",
+        "bg2": "#101d38",
+        "surface": "#151a24",
+        "surface2": "#29303e",
+        "selection": "#36415a",
+        "accent": "#a9ccff",
+        "text": "#f7f9fc",
+        "dim": "#aab3c2",
+        "favorite": "#ffd15c",
+        "danger": "#ff9292",
+        "shade": "#d9040609"
+    },
+    "radius": 1.6
+}

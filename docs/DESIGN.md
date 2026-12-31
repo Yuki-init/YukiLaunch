@@ -161,9 +161,21 @@ install only ones you trust.
 
 `layouts/covers` is a grid of box art, as many across as fit; the systems page is the built-in one.
 
-`layouts/spotlight` is a row of games over the selected one's picture and text, `layouts/channels` pages of system tiles
-(its games page is the built-in one), and `layouts/minimal` two plain lists: the lightest.
-`layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): icon grids to touch, and a banner above them.
+`layouts/spotlight` is a row of games over the selected one's picture, with its title, a Play button and cards of what is
+known about it. `layouts/channels` is pages of wide tiles over a curved panel with the time: the systems on a white wall,
+their games on a black one. `layouts/minimal` is two plain lists: the lightest.
+`layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): pages of square tiles to touch, and the selected one among
+the others above them.
+
+Pages of tiles are `PageGrid`, with the layout's own `tile`, and `Nav.pageRows` for the pad: left and right go on to the
+page beside, up and down stay on theirs, L1/R1 turn it. Only the page in view and its neighbours are in memory.
+
+A `layout.json` can name the `colors` (a folder in `themes/`) that the layout was made with. They are used while the user
+has not chosen any (`general/theme=auto`). `themes/cross` is a special case: with it the cross takes a colour for each month.
+
+What each was modelled on, to compare with when changing one: cross, the PSP's and PS3's XMB; channels, the Wii Menu and
+its SD Card Menu; spotlight, the PS5's home screen; pocket, the Wii U's menu; folio, the 3DS's HOME Menu. Everything is
+drawn here: no picture, sound, font or logo of theirs is included.
 
 `layouts/folio` is for two screens too: a folder for each system and framed tiles for games, in one to three rows that
 run sideways (`Nav.tileRows`: tiles fill columns, so up and down stay in one). Up from the top row reaches a row of
@@ -190,7 +202,7 @@ its default, and About > Reset all settings clears the user's file.
 ```ini
 [general]
 layout=yuki        ; yuki, cross, covers, spotlight, channels, minimal or a folder in layouts/
-theme=default
+theme=auto         ; auto: the colours the layout was made with; default: YukiLaunch's own; or a folder in themes/
 scale=1.0          ; multiplies u: 1.15 for larger text on a small panel
 clock24=true
 logos=             ; folder of <system>.svg|png

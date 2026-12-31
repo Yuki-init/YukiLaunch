@@ -1,4 +1,5 @@
 {
     "name": "Folio (two screens)",
-    "backdrop": false
+    "backdrop": false,
+    "colors": "folio"
 }

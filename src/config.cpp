@@ -255,7 +255,13 @@ void Config::loadTheme()
 {
     m_iconCache.clear();
     m_theme = readJson(kBuiltin + QStringLiteral("theme/theme.json"));
-    m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("default"));
+    const QString layoutFolder = layoutDir();
+    const QVariantMap layoutJson = layoutFolder.isEmpty() ? QVariantMap() : readJson(layoutFolder + QStringLiteral("/layout.json"));
+    m_themeName = value(QStringLiteral("general/theme"), QStringLiteral("auto"));
+    if (m_themeName == u"auto") { // the colours the layout was made with, if they are installed
+        const QString own = layoutJson.value(QStringLiteral("colors")).toString();
+        m_themeName = themeFolder(own).isEmpty() ? QStringLiteral("default") : own;
+    }
     m_themeDir.clear();
     if (m_themeName != u"default") {
         m_themeDir = themeFolder(m_themeName);
@@ -277,11 +283,8 @@ void Config::loadTheme()
             }
         }
     }
-    if (const QString l = layoutDir(); !l.isEmpty()) { // a layout with its own idea of it
-        const QVariant b = readJson(l + QStringLiteral("/layout.json")).value(QStringLiteral("backdrop"));
-        if (b.isValid())
-            m_theme.insert(QStringLiteral("backdrop"), b);
-    }
+    if (const QVariant b = layoutJson.value(QStringLiteral("backdrop")); b.isValid()) // a layout with its own idea of it
+        m_theme.insert(QStringLiteral("backdrop"), b);
     // general/backdrop: the user's choice over the theme's
     m_theme.insert(QStringLiteral("backdrop"), flag(QStringLiteral("general/backdrop"),
                                                     m_theme.value(QStringLiteral("backdrop")).toBool()));

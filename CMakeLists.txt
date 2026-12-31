@@ -29,6 +29,7 @@ set(YUKI_QML
     qml/Battery.qml
     qml/Background.qml
     qml/GamePicture.qml
+    qml/PageGrid.qml
     qml/SystemCard.qml
     qml/SystemsPage.qml
     qml/GamesPage.qml

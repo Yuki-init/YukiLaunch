@@ -1,0 +1,17 @@
+{
+    "name": "Channels",
+    "colors": {
+        "bg": "#e9ebee",
+        "bg2": "#fbfcfd",
+        "surface": "#ffffff",
+        "surface2": "#d8dce1",
+        "selection": "#a9d5e8",
+        "accent": "#0b7296",
+        "text": "#3e4248",
+        "dim": "#5f656d",
+        "favorite": "#8a5e00",
+        "danger": "#b32c48",
+        "shade": "#99404850"
+    },
+    "radius": 2.4
+}

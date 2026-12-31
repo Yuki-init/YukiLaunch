@@ -1,0 +1,17 @@
+{
+    "name": "Pocket",
+    "colors": {
+        "bg": "#e4e8eb",
+        "bg2": "#f8fafb",
+        "surface": "#fdfefe",
+        "surface2": "#d3dade",
+        "selection": "#9dd2da",
+        "accent": "#00707f",
+        "text": "#3a4246",
+        "dim": "#5b666c",
+        "favorite": "#8a5e00",
+        "danger": "#b32c48",
+        "shade": "#99384448"
+    },
+    "radius": 2.4
+}

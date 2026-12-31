@@ -90,6 +90,9 @@ class Nav : public QObject
     Q_PROPERTY(QVariantList settingsPages READ settingsPages CONSTANT)
     // Tiles that fill columns from top to bottom and run off to the right, this many rows of them. 0: not used.
     Q_PROPERTY(int tileRows MEMBER m_tileRows NOTIFY layoutChanged)
+    // Pages of tiles, systemColumns or gameColumns wide and this many rows high: left and right go on to the page beside,
+    // up and down stay on theirs, L1/R1 turn it. 0: not used.
+    Q_PROPERTY(int pageRows MEMBER m_pageRows NOTIFY layoutChanged)
     // A row of shortcuts above the tiles, reached with up: the layout's list of ids for run()
     Q_PROPERTY(QStringList toolbar MEMBER m_toolbar NOTIFY layoutChanged)
     Q_PROPERTY(int toolbarIndex READ toolbarIndex NOTIFY toolbarIndexChanged) // -1: the tiles have the focus
@@ -172,6 +175,7 @@ private:
     void crossAction(const QString &name);
     void toggleFavorite();
     bool tileAction(const QString &name);
+    bool pageAction(const QString &name);
     void setToolbarIndex(int i);
     void openList(const QString &which);
     void openMenu();
@@ -186,7 +190,7 @@ private:
     QString m_systemName; // the selected one, to find it again when the list changes
     int m_systemColumns = 1, m_gameColumns = 1, m_pageSize = 10;
     bool m_gameHorizontal = false;
-    int m_tileRows = 0, m_toolbarIndex = -1;
+    int m_tileRows = 0, m_pageRows = 0, m_toolbarIndex = -1;
     QStringList m_toolbar;
     bool m_cross = false, m_onSettings = false;
     int m_onMedia = -1; // the kind (Media.kinds) that is the section

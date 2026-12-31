@@ -1,4 +1,5 @@
 {
     "name": "Spotlight",
-    "backdrop": true
+    "backdrop": true,
+    "colors": "spotlight"
 }

@@ -1,0 +1,17 @@
+{
+    "name": "Cross",
+    "colors": {
+        "bg": "#101c33",
+        "bg2": "#2a4a80",
+        "surface": "#1b2f54",
+        "surface2": "#2b4676",
+        "selection": "#38598f",
+        "accent": "#dcebff",
+        "text": "#ffffff",
+        "dim": "#b9c6dc",
+        "favorite": "#ffd76a",
+        "danger": "#ffb0b0",
+        "shade": "#cc0a1220"
+    },
+    "radius": 1.0
+}

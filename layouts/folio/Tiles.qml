@@ -13,6 +13,23 @@ Item {
     function select(i) { games ? Nav.selectGame(i) : Nav.selectSystem(i) }
     function activate(i) { games ? Nav.launchGame(i) : Nav.openSystem(i) }
 
+    Repeater { // places with nothing in them, after the last tile
+        readonly property int last: Math.ceil(grid.count / root.rows) * root.rows
+        readonly property int screenful: Math.ceil(root.width / grid.cellWidth) * root.rows
+        model: Math.max(last, screenful) - grid.count
+        delegate: Rectangle {
+            required property int index
+            readonly property int at: grid.count + index
+            x: grid.x - grid.contentX + Math.floor(at / root.rows) * grid.cellWidth + grid.cellHeight * 0.07
+            y: grid.y + at % root.rows * grid.cellHeight + grid.cellHeight * 0.07
+            width: grid.cellHeight * 0.86
+            height: width
+            radius: height * 0.14
+            color: Qt.alpha(Theme.surface2, 0.3)
+            border.color: Qt.alpha(Theme.dim, 0.22)
+            border.width: Math.max(1, Units.px(0.4))
+        }
+    }
     GridView {
         id: grid
         anchors.fill: parent

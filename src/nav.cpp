@@ -445,6 +445,8 @@ void Nav::action(const QString &a)
         return crossAction(a);
     if (m_tileRows > 0 && tileAction(a))
         return;
+    if (m_pageRows > 0 && pageAction(a))
+        return;
     if (m_view == u"systems") {
         const int c = std::max(1, m_systemColumns);
         if (a == u"left" || a == u"prevSystem" || (c == 1 && a == u"up"))
@@ -502,7 +504,7 @@ void Nav::action(const QString &a)
 void Nav::resetLayout()
 {
     setCross(false);
-    m_tileRows = 0;
+    m_tileRows = m_pageRows = 0;
     m_toolbar.clear();
     setToolbarIndex(-1);
     emit layoutChanged();
@@ -557,6 +559,37 @@ bool Nav::tileAction(const QString &a)
         return false;
     }
     if (to != i)
+        games ? setGame(to) : setSystem(to, true);
+    return true;
+}
+
+// Directions on pages of tiles. False: not one of those.
+bool Nav::pageAction(const QString &a)
+{
+    const bool games = m_view == u"games";
+    const int n = games ? gameCount() : Library::instance()->systemCount();
+    const int c = std::max(1, games ? m_gameColumns : m_systemColumns), per = c * m_pageRows;
+    const int i = games ? m_gameIndex : m_systemIndex, column = i % c, row = i % per / c;
+    const int page = i / per, last = std::max(0, (n - 1) / per);
+    int to = i;
+    if (a == u"up") {
+        to = row > 0 ? i - c : i;
+    } else if (a == u"down") {
+        // a row that is not full: to its last tile
+        to = row < m_pageRows - 1 && i / c < (n - 1) / c ? i + c : i;
+    } else if (a == u"left") {
+        to = column > 0 ? i - 1 : page > 0 ? i - per + c - 1 : i;
+    } else if (a == u"right") {
+        to = column < c - 1 && i + 1 < n ? i + 1 : page < last ? (page + 1) * per + row * c : i;
+    } else if (a == u"pageUp") {
+        to = page > 0 ? i - per : i;
+    } else if (a == u"pageDown") {
+        to = page < last ? i + per : i;
+    } else {
+        return false;
+    }
+    to = std::min(to, n - 1);
+    if (to >= 0 && to != i)
         games ? setGame(to) : setSystem(to, true);
     return true;
 }

@@ -214,12 +214,12 @@ static Choices sameAsEsde()
 static void colorRows(QList<SettingRow> *rows)
 {
     const Choices presets = Config::installedPresets();
-    const QString now = Config::instance()->value(S("general/theme"), S("default"));
+    const QString now = Config::instance()->value(S("general/theme"), S("auto"));
     bool inUse = false;
     for (const auto &p : presets)
         inUse = inUse || p.first == now;
     if (!presets.isEmpty()) {
-        SettingRow r = choice(S("general/theme"), S("Preset"), Choices{{S("default"), S("None")}} + presets, S("default"),
+        SettingRow r = choice(S("general/theme"), S("Preset"), Choices{{S("auto"), S("None")}} + presets, S("auto"),
                               S("Colors and wallpapers that belong together. Your own are in Themes/Presets in the home folder."));
         if (!inUse)
             r.value = S("None");
@@ -227,11 +227,11 @@ static void colorRows(QList<SettingRow> *rows)
         r.listOnly = true;
         *rows << r;
     }
-    Choices colors = {{S("default"), S("Yuki")}};
+    Choices colors = {{S("auto"), S("Made for the theme")}, {S("default"), S("Yuki")}};
     for (const auto &t : Config::installedThemes())
         if (!presets.contains(t))
             colors << t;
-    SettingRow r = choice(S("general/theme"), S("Colors"), colors, S("default"), S("Works with every theme."));
+    SettingRow r = choice(S("general/theme"), S("Colors"), colors, S("auto"), S("Any of them works with every theme."));
     if (inUse) {
         r.value = S("From the preset");
         r.changed = false;

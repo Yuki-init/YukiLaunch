@@ -1,4 +1,5 @@
 {
     "name": "Cross",
-    "backdrop": false
+    "backdrop": false,
+    "colors": "cross"
 }

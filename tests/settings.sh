@@ -34,7 +34,7 @@ seed all '[general]\nclock24=false\n[input]\nlabels=xbox\n'
 seed auto '[input]\nlabels=auto\n'
 run scale :appearance "down,down,right,right,${wait10}down" &
 run clock :appearance down,down,down,accept &
-run theme :appearance "down,accept,down,accept,${wait10}up,down" &
+run theme :appearance "down,accept,down,down,accept,${wait10}up,down" &
 run file :appearance "down,down,right,${wait10}up" &
 run reset :controls favorite &
 run all :about up,accept,down,accept &
@@ -78,6 +78,18 @@ for l in spotlight channels minimal; do
     ( XDG_CONFIG_HOME="$tmp/l$l" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
         --rom-dir "$here/fixtures/ROMs" --set general/layout=$l --system snes --actions left,down,accept,right,down,back,menu > "$tmp/l$l.log" 2>&1
       echo "exit $?" >> "$tmp/l$l.log" ) &
+done
+# pages of tiles, 4x3: on to the page beside from the last column, a row that is not full, and the ends
+( XDG_CONFIG_HOME="$tmp/pages" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+    --rom-dir "$here/fixtures/ROMs" --set general/layout=channels --view games --system snes --game 0 \
+    --actions left,up,right,right,right,down,right,left,pageDown,down,down,down,right,right,pageDown,pageUp,nextSystem > "$tmp/pages.log" 2>&1
+  echo "exit $?" >> "$tmp/pages.log" ) &
+# a layout's own colours, unless others are chosen: the top left pixel of a screenshot
+mkdir -p "$tmp/dcolors/yukilaunch"; ln -s "$here/../layouts" "$here/../themes" "$tmp/dcolors/yukilaunch/"
+for c in auto default nord; do
+    ( XDG_DATA_HOME="$tmp/dcolors" XDG_CONFIG_HOME="$tmp/colors$c" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
+        --rom-dir "$here/fixtures/ROMs" --set general/layout=channels $([ $c = auto ] || echo --set general/theme=$c) --screenshot "$tmp" --shot-prefix "colors-$c-" > "$tmp/colors$c.log" 2>&1
+      echo "exit $?" >> "$tmp/colors$c.log" ) &
 done
 # a real launch: the fixtures' emulator, here a two-second sleep; 3590 s from before make it an hour with those
 mkdir -p "$tmp/pt/yukilaunch" "$tmp/ptES"; cp -r "$tmp/ES-DE/." "$tmp/ptES"
@@ -213,6 +225,11 @@ wait
 
 fails=0
 ok() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
+pixel() { python3 -I -c 'import sys,zlib,struct
+d=open(sys.argv[1],"rb").read(); i=8; z=b""
+while i<len(d):
+    n,t=struct.unpack(">I4s",d[i:i+8]); z+=d[i+8:i+8+n] if t==b"IDAT" else b""; i+=12+n
+print(zlib.decompress(z)[1:4].hex())' "$tmp/colors-$1-single.png"; } # the first pixel is stored as it is, whatever the filter
 has() { grep -q -- "$2" "$tmp/$1/yukilaunch/config.ini" 2>/dev/null; }
 log() { grep -q -- "$2" "$tmp/$1.log"; }
 ok "size steps by 5%"                         "has scale '^scale=1.1$'"
@@ -248,6 +265,9 @@ ok "cover grid: rows, columns, pages, back"     "log covers 'after down:.*game=B
 for l in spotlight channels minimal; do
     ok "$l: opens a system and goes back"     "log l$l 'after accept: view=games' && log l$l 'after back: view=systems' && ! grep -q 'Single.qml failed' $tmp/l$l.log"
 done
+pages='Frostbite Rally|Frostbite Rally|Moss Knight|Aurora Drift (World)|Brass Comet 2 (World)|Hollow Lantern (World)|Sable Skies (World)|Hollow Lantern (World)|Winter Wolves (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Zephyr Zone (World)|Juniper Jump (World)|Coral Circuit|'
+ok "pages of tiles: across, short rows, the ends"   "[ \"\$(sed -n 's/^after .*game=//p' $tmp/pages.log | head -17 | tr '\n' '|')\" = \"\$pages\" ] && ! grep -q 'Single.qml failed' $tmp/pages.log"
+ok "a layout's own colours, or the chosen ones"   "[ \$(pixel auto) = fbfcfd ] && [ \$(pixel default) = 16203a ] && [ \$(pixel nord) != 16203a ] && [ \$(pixel nord) != fbfcfd ]"
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"

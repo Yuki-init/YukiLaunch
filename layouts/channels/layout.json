@@ -1,4 +1,5 @@
 {
     "name": "Channels",
-    "backdrop": false
+    "backdrop": false,
+    "colors": "channels"
 }
