@@ -51,8 +51,11 @@ public:
     Q_INVOKABLE QUrl themeWallpaper(qreal aspect, bool bottom = false) const;
     // Installed layouts: folders in layouts/ with a layout.json, and the name it gives.
     static QList<QPair<QString, QString>> installedLayouts();
-    // general/layout: "yuki" or an installed layout
-    QString layout() const { return value(QStringLiteral("general/layout"), QStringLiteral("yuki")); }
+    // general/layout: "yuki", an installed layout, or "auto" (the default), which goes by the screens: this gives the one
+    // it stands for
+    QString layout() const;
+    // The screens in use: two, or one this many times as wide as high
+    void setScreens(bool dual, qreal aspect);
 
     qreal scale() const;
     QUrl wallpaperTop() const { return picture(QStringLiteral("general/wallpaper_top")); }
@@ -93,6 +96,8 @@ private:
     QSet<QString> m_user;             // keys set in the user's file
     QVariantMap m_theme;
     QString m_themeName;
+    bool m_dual = false;
+    qreal m_aspect = 0; // not known yet
     QString m_themeDir; // empty for the built-in theme
     mutable QHash<QString, QUrl> m_iconCache;
 };

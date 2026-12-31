@@ -373,8 +373,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
                        S("Every setting goes back to this device's default. Favorites and play history stay."));
 
     } else if (f.page == u"quick") {
-        rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
-                       S("How the screens are arranged."));
+        rows << choice(S("general/layout"), S("Theme"), Choices{{S("auto"), S("Automatic")}, {S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("auto"),
+                       S("Automatic: Cross on a wide screen, Yuki on a 4:3 or square one, Folio on two."));
         colorRows(&rows);
         rows.last().listOnly = rows.first().listOnly = true; // a look at the list, not a rebuild for each step
         rows << pictureFile(S("general/wallpaper_top"), S("Top wallpaper"), S("Your own picture for the top screen."));
@@ -395,8 +395,8 @@ QList<SettingRow> Settings::page(const Frame &f) const
         rows << simple(SettingRow::Page, S("all"), S("All settings"), S("Screens, controls, games, emulators and more."));
 
     } else if (f.page == u"appearance") {
-        rows << choice(S("general/layout"), S("Theme"), Choices{{S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("yuki"),
-                       S("How the screens are arranged. A theme made for one screen is not used on two, nor the other way round."));
+        rows << choice(S("general/layout"), S("Theme"), Choices{{S("auto"), S("Automatic")}, {S("yuki"), S("Yuki")}} + Config::installedLayouts(), S("auto"),
+                       S("Automatic: Cross on a wide screen, Yuki on a 4:3 or square one, Folio on two. A theme made for one screen is not used on two, nor the other way round."));
         colorRows(&rows);
         Choices sizes;
         for (int p = 70; p <= 160; p += 5)

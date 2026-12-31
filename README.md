@@ -6,13 +6,13 @@ systems, launch commands, gamelists and downloaded media, so it can replace ES-D
 
 C++ and Qt 6 Quick. It needs GL ES 2 only, so it runs on Mali-G31 (Panfrost). Gamepads are read through SDL3.
 
-| Device | Screen | Layout |
+| Device | Screen | Theme, unless another is chosen |
 |---|---|---|
-| RG35XX H / SP | 640x480 | single, list + details side by side |
-| RGB30 | 720x720 | single, details above the list (square) |
-| RP4 Pro | 1920x1080 (panel rotated) | single, side by side |
-| RG DS | 2 x 640x480 | dual (two-screen style): art and details on top, touch carousel below |
-| any, docked | 1080p / 1440p over HDMI or DP | single, on the external screen |
+| RG35XX H / SP | 640x480 | Yuki: list and details side by side |
+| RGB30 | 720x720 | Yuki: details above the list |
+| RP4 Pro | 1920x1080 (panel rotated) | Cross |
+| RG DS | 2 x 640x480 | Folio: the selection on top, folders to touch below |
+| any, docked | 1080p / 1440p over HDMI or DP | Cross, on the external screen |
 
 ## Build and run
 

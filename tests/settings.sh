@@ -88,6 +88,10 @@ keys chankeys channels rg35xxh "down,down,down,accept,none" --system snes &
 keys pockkeys pocket rgds "down,down,down,right,right,right,accept,none" --system snes &
 keys dualkeys yuki rgds "down,right,right,accept,none" --system snes &
 keys dualgame yuki rgds "right,down,down,up,back,none" --view games --system snes --game 0 &
+# the automatic theme: by the screens, and not over a chosen one
+for s in rp4pro dock1440 rg35xxh rgb30 rgds rgds-dock; do keys auto$s auto $s "none" & done
+keys autonot covers rp4pro "none" &
+for s in rp4pro rgds-dock; do keys dock$s yuki $s "" --system snes --view systems --screenshot "$tmp" --shot-prefix "dock-$s-" & done
 # pages of tiles, 4x3: on to the page beside from the last column, a row that is not full, and the ends
 ( XDG_CONFIG_HOME="$tmp/pages" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --set general/layout=channels --view games --system snes --game 0 \
@@ -246,6 +250,14 @@ d=open(sys.argv[1],"rb").read(); i=8; z=b""
 while i<len(d):
     n,t=struct.unpack(">I4s",d[i:i+8]); z+=d[i+8:i+8+n] if t==b"IDAT" else b""; i+=12+n
 print(zlib.decompress(z)[1:4].hex())' "$tmp/colors-$1-single.png"; } # the first pixel is stored as it is, whatever the filter
+same() { python3 -I -c 'import sys,zlib,struct
+def rows(f):
+    d=open(f,"rb").read(); i=8; z=b""
+    while i<len(d):
+        n,t=struct.unpack(">I4s",d[i:i+8]); z+=d[i+8:i+8+n] if t==b"IDAT" else b""; i+=12+n
+    z=zlib.decompress(z); h=struct.unpack(">I",d[20:24])[0]
+    return h,z[len(z)//h*(h//5):]
+sys.exit(rows(sys.argv[1])!=rows(sys.argv[2]))' "$1" "$2"; } # two pictures, but for the top fifth with the clock
 has() { grep -q -- "$2" "$tmp/$1/yukilaunch/config.ini" 2>/dev/null; }
 log() { grep -q -- "$2" "$tmp/$1.log"; }
 ok "size steps by 5%"                         "has scale '^scale=1.1$'"
@@ -289,6 +301,9 @@ ok "the store: a shortcut, unless switched off"    "log dockon 'after accept:.* 
 ok "spotlight: up to the store, from systems and games" "log spotsys 'after accept:.* store=' && log spotgame 'after down:.*game=Frostbite Rally' && log spotgame 'after right:.*game=Moss Knight' && log spotgame 'after pageDown:.*game=Aurora' && log spotgame 'after accept:.* store=' && ! grep -q 'qml failed' $tmp/spotsys.log"
 ok "channels, pocket: down to the store"       "log chankeys 'after accept:.* store=' && log pockkeys 'after accept:.* store=' && ! grep -q 'qml failed' $tmp/chankeys.log $tmp/pockkeys.log"
 ok "yuki on two screens: shortcuts, and letters in games" "log dualkeys 'after accept:.* store=' && log dualgame 'after down: view=games system=snes game=Aurora' && log dualgame 'after back: view=systems' && ! grep -q 'store=' $tmp/dualgame.log && ! grep -q 'qml' $tmp/dualkeys.log $tmp/dualgame.log"
+ok "automatic theme: by the shape of the screen" "log autorp4pro 'single layout, theme cross' && log autodock1440 'theme cross' && log autorg35xxh 'theme yuki' && log autorgb30 'theme yuki' && log autorgds 'dual layout, theme folio' && log autorgds-dock 'single layout, theme cross' && log autonot 'theme covers' && ! grep -q 'qml' $tmp/auto*.log"
+# a dock's screen, larger than the device's own: drawn as on a device with just that screen
+ok "docked: laid out for the large screen"     "same $tmp/dock-rp4pro-single.png $tmp/dock-rgds-dock-single.png"
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"

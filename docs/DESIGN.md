@@ -170,6 +170,9 @@ Presets with artwork that is not ours to give stay out of this repository.
 
 ### Layouts
 
+`general/layout=auto`, the default, picks a layout by the screens in use (`Config::layout()`): `cross` from 16:10 up, `folio`
+on two, `yuki` on the rest. It changes with them, as on a dock.
+
 `general/layout` is how the screens are arranged, apart from the colours (`general/theme`), so every layout works with
 every colour scheme. `yuki` is the built-in one. Others are folders in `layouts/` (`~/.local/share/yukilaunch/layouts`,
 then `/usr/share/yukilaunch/layouts`) with a `layout.json` (`name`, and `backdrop`: game art behind the

@@ -105,7 +105,7 @@ void WindowManager::clear()
 void WindowManager::build()
 {
     clear();
-    const Config *cfg = Config::instance();
+    Config *cfg = Config::instance();
     const QList<QScreen *> screens = QGuiApplication::screens();
     QList<QScreen *> internal, external;
     for (QScreen *s : screens)
@@ -115,10 +115,18 @@ void WindowManager::build()
     const bool dual = m_layout == u"dual"
         || (m_layout == u"auto" && internal.size() >= 2 && (external.isEmpty() || !preferExternal));
 
+    QScreen *single = byName(cfg->value(QStringLiteral("screens/single")));
+    if (!single && preferExternal && !external.isEmpty())
+        single = external.first();
+    if (!single)
+        single = QGuiApplication::primaryScreen();
+    const QSize size = !m_windowed.isEmpty() ? m_windowed : single ? single->geometry().size() : QSize();
+    cfg->setScreens(dual, size.isEmpty() ? 0 : qreal(size.width()) / size.height());
+
     QString names;
     for (QScreen *s : screens)
         names += s->name() + QStringLiteral(" %1x%2 ").arg(s->geometry().width()).arg(s->geometry().height());
-    qInfo("yukilaunch: screens: %s-> %s layout", qPrintable(names), dual ? "dual" : "single");
+    qInfo("yukilaunch: screens: %s-> %s layout, theme %s", qPrintable(names), dual ? "dual" : "single", qPrintable(cfg->layout()));
 
     Nav::instance()->setDual(dual);
     Nav::instance()->resetLayout(); // a layout that is a cross, or has tiles in columns, says so itself
@@ -137,12 +145,7 @@ void WindowManager::build()
         create(QStringLiteral("Top"), top, 0);
         create(QStringLiteral("Bottom"), bottom, 1);
     } else {
-        QScreen *s = byName(cfg->value(QStringLiteral("screens/single")));
-        if (!s && preferExternal && !external.isEmpty())
-            s = external.first();
-        if (!s)
-            s = QGuiApplication::primaryScreen();
-        create(QStringLiteral("Single"), s, 0);
+        create(QStringLiteral("Single"), single, 0);
     }
 }
 
@@ -154,14 +157,34 @@ QQuickWindow *WindowManager::create(const QString &role, QScreen *screen, int sl
         comp.loadUrl(themed);
     else
         comp.loadFromModule("Yuki", role);
-    QObject *obj = comp.isReady() ? comp.create() : nullptr;
+    // On its screen and at its size before anything in it is laid out: Units.px() is worked out once, and would go by the
+    // first screen (the small panel of a docked device) otherwise.
+    const QSize size = !m_windowed.isEmpty() ? m_windowed : screen ? screen->geometry().size() : QSize();
+    const auto make = [&](QQmlComponent &c) -> QObject * {
+        if (!c.isReady())
+            return nullptr;
+        QObject *o = c.beginCreate(m_engine->rootContext());
+        if (auto *w = qobject_cast<QQuickWindow *>(o)) {
+            if (screen)
+                w->setScreen(screen);
+            if (!size.isEmpty())
+                w->resize(size);
+        }
+        c.completeCreate();
+        if (c.isError()) {
+            delete o;
+            return nullptr;
+        }
+        return o;
+    };
+    QObject *obj = make(comp);
     auto *win = qobject_cast<QQuickWindow *>(obj);
     if (!win && !themed.isEmpty()) { // a broken theme must not leave the user without a window to change it in
         qWarning("yukilaunch: the layout's %s.qml failed, using the built-in one: %s", qPrintable(role), qPrintable(comp.errorString()));
         delete obj;
         QQmlComponent builtin(m_engine);
         builtin.loadFromModule("Yuki", role);
-        obj = builtin.isReady() ? builtin.create() : nullptr;
+        obj = make(builtin);
         win = qobject_cast<QQuickWindow *>(obj);
     }
     if (!win) {
@@ -173,8 +196,6 @@ QQuickWindow *WindowManager::create(const QString &role, QScreen *screen, int sl
     win->setPersistentGraphics(false);
     win->setPersistentSceneGraph(false);
     win->setTitle(role == u"Single" ? QStringLiteral("YukiLaunch") : QStringLiteral("YukiLaunch ") + role.toLower());
-    if (screen)
-        win->setScreen(screen);
     if (!m_windowed.isEmpty()) {
         win->resize(m_windowed);
         if (screen)

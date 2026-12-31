@@ -371,6 +371,26 @@ QString Config::systemIcon(const QString &system)
     return kinds.value(system.toLower(), QStringLiteral("gamepad"));
 }
 
+QString Config::layout() const
+{
+    const QString l = value(QStringLiteral("general/layout"), QStringLiteral("auto"));
+    if (l != u"auto")
+        return l;
+    // Cross has its list, picture and text side by side, which takes a screen of 16:10 or wider
+    return m_dual ? QStringLiteral("folio") : m_aspect >= 1.59 ? QStringLiteral("cross") : QStringLiteral("yuki");
+}
+
+void Config::setScreens(bool dual, qreal aspect)
+{
+    const QString before = layout();
+    m_dual = dual;
+    m_aspect = aspect;
+    if (layout() == before)
+        return;
+    loadTheme(); // the colours that the other layout names
+    emit themeChanged();
+}
+
 QString Config::layoutDir() const
 {
     const QString l = layout();
