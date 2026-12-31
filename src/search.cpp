@@ -196,9 +196,26 @@ void Search::activate(int row)
     Launcher::instance()->launch(id);
 }
 
+int Search::step(int key, int count, const QString &a)
+{
+    constexpr int plain = 36, last = plain / kColumns;
+    const int span = kColumns / std::max(1, count - plain); // of the last row's keys
+    const int row = key >= plain ? last : key / kColumns;
+    const int col = key >= plain ? (key - plain) * span : key % kColumns;
+    const auto at = [&](int r, int c) { return r == last ? plain + c / span : r * kColumns + c; };
+    if (a == u"up")
+        return at((row + last) % (last + 1), col);
+    if (a == u"down")
+        return at((row + 1) % (last + 1), col);
+    if (a == u"left")
+        return at(row, std::max(0, col - 1));
+    if (a == u"right" && col + (row == last ? span : 1) < kColumns)
+        return at(row, col + (row == last ? span : 1));
+    return -1;
+}
+
 void Search::action(const QString &a)
 {
-    constexpr int wide = 36; // the first of the three wide keys
     if (a == u"menu")
         return close();
     if (m_onResults) {
@@ -223,10 +240,6 @@ void Search::action(const QString &a)
         emit cursorChanged();
         return;
     }
-    const int row = m_key >= wide ? wide / kColumns : m_key / kColumns;
-    const int col = m_key >= wide ? (m_key - wide) * 2 : m_key % kColumns;
-    const int last = wide / kColumns;
-    const auto at = [&](int r, int c) { return r == last ? wide + c / 2 : r * kColumns + c; };
     if (a == u"back")
         return close();
     if (a == u"accept" && m_keyboard) {
@@ -239,19 +252,9 @@ void Search::action(const QString &a)
         return press(m_key);
     if (a == u"favorite")
         return erase();
-    if (a == u"up")
-        m_key = at((row + last) % (last + 1), col);
-    else if (a == u"down")
-        m_key = at((row + 1) % (last + 1), col);
-    else if (a == u"left")
-        m_key = at(row, std::max(0, col - 1));
-    else if (a == u"right") {
-        const int next = row == last ? col + 2 : col + 1;
-        if (next < kColumns)
-            m_key = at(row, next);
-        else if (!m_ids.isEmpty())
-            m_onResults = true;
-    } else if ((a == u"pageDown" || a == u"nextSystem") && !m_ids.isEmpty())
+    if (const int to = step(m_key, int(keys().size()), a); to >= 0)
+        m_key = to;
+    else if ((a == u"right" || a == u"pageDown" || a == u"nextSystem") && !m_ids.isEmpty())
         m_onResults = true;
     emit cursorChanged();
 }

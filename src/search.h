@@ -48,6 +48,9 @@ public:
     Q_INVOKABLE void press(int key);
     Q_INVOKABLE void activate(int row);
 
+    // Where a direction leads on keys six across, 36 of them and then a row of the others. -1: off to the right, or no direction.
+    static int step(int key, int count, const QString &direction);
+
     // Ids of the games whose name has every word of the query, best first. Accents and case do not matter.
     static QList<int> find(const QString &query);
 

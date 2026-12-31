@@ -34,12 +34,21 @@ Start > Settings changes everything else: layout, colors, text size, screens, co
 Touch: tap to select, tap again to open or launch. Every hint at the bottom is a button. On two screens, swipe
 the carousel or drag its scrubber.
 
+## Game store
+
+Start > Game store lists the games of your own [RomM](https://romm.app) server (5.0 or newer) and downloads them into the
+ROM folders. Type the server's address once, then approve the device in RomM: scan the code with a phone that is signed
+in, or enter it at `/pair/device`. No password is typed on the device, and it may only read the library. Downloads run
+in the background, go on after a lost connection or a restart, and bring their name, description and cover.
+libqrencode is optional at build time; without it the pairing page has the address and code, but no QR code.
+
 ## Tests
 
 `tests/shots.sh [OUT] [profile...]` renders the launcher headless from the test library in `tests/fixtures`.
 It renders each device's screens in `tests/screens/*.json`, in the systems view and the games view, to
 `build/shots`. The test library uses fictional games with placeholder art, and each image comes in one size only.
-`tests/themes.py` checks the colour schemes in `themes/`. `tests/settings.sh` drives the settings menu and checks what it saves and applies. `--dry-run` prints launch commands instead of running them. `--actions down,down,accept` plays input once the
+`tests/themes.py` checks the colour schemes in `themes/`. `tests/settings.sh` drives the settings menu and checks what it saves and applies. `tests/store.sh` does the same for the game store,
+against a stand-in for RomM. `--dry-run` prints launch commands instead of running them. `--actions down,down,accept` plays input once the
 library has loaded.
 
 ### Memory against ES-DE

@@ -1,6 +1,7 @@
 #include "library.h"
 #include "config.h"
 #include "discs.h"
+#include "downloads.h"
 #include "makers.h"
 
 #include <QCollator>
@@ -20,7 +21,7 @@ struct ScanResult
 {
     esde::Paths paths;
     esde::FindRules rules;
-    QList<System> systems;
+    QList<System> systems, known;
     QList<Game> games;
     QList<QPair<QString, QStringList>> collections;
 };
@@ -86,6 +87,39 @@ static QList<QPair<QString, QStringList>> loadCollections(const esde::Paths &pat
     return out;
 }
 
+// Games from the store bring their name, description and cover: shown where ES-DE has none.
+static void addDownloaded(const QHash<QString, Downloads::Record> &downloaded, const QString &dir, const esde::Gamelist &meta,
+                          const System &sys, QList<Game> &games)
+{
+    if (downloaded.isEmpty())
+        return;
+    QHash<QString, QList<int>> byTop; // by the file or folder in the system's folder
+    for (int id : sys.games) {
+        const QString top = dir + u'/' + games[id].path.mid(dir.size() + 1).section(u'/', 0, 0);
+        if (downloaded.contains(top))
+            byTop[top] << id;
+    }
+    for (auto it = byTop.cbegin(); it != byTop.cend(); ++it) {
+        const Downloads::Record rec = downloaded.value(it.key());
+        for (int id : it.value()) {
+            Game &g = games[id];
+            if (!rec.cover.isEmpty() && !g.media.contains(QStringLiteral("covers")))
+                g.media.insert(QStringLiteral("covers"), rec.cover);
+            if (!meta.games.value(QDir::cleanPath(g.path)).name.isEmpty())
+                continue; // ES-DE knows it
+            if (it.value().size() == 1) // a folder with several games: they keep their own names
+                g.name = rec.rom.name;
+            g.desc = rec.rom.desc;
+            g.developer = rec.rom.developer;
+            g.publisher = rec.rom.publisher;
+            g.genre = rec.rom.genre;
+            g.players = rec.rom.players;
+            g.year = rec.rom.year;
+            g.rating = rec.rom.rating;
+        }
+    }
+}
+
 static ScanResult scan(QString homeOverride, QString romOverride, QString mediaOverride, QString showHidden, QString favoritesFirst, bool groupDiscs)
 {
     ScanResult r;
@@ -97,12 +131,19 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
     r.rules = esde::loadFindRules(r.paths.home);
     r.collections = loadCollections(r.paths);
     const QList<esde::SystemDef> defs = esde::loadSystems(r.paths.home, nullptr);
+    const QHash<QString, Downloads::Record> downloaded = Downloads::load();
 
     for (const esde::SystemDef &def : defs) {
         QString dir = def.path;
         dir.replace(QStringLiteral("%ROMPATH%"), r.paths.romDir);
         dir = QDir::cleanPath(esde::expandHome(dir));
-        if (!QFileInfo(dir).isDir() || def.commands.isEmpty())
+        if (def.commands.isEmpty())
+            continue;
+        System known;
+        known.def = def;
+        known.dir = dir;
+        r.known << known;
+        if (!QFileInfo(dir).isDir())
             continue;
         QStringList files;
         scanDir(dir, def.extensions, 0, files);
@@ -185,6 +226,7 @@ static ScanResult scan(QString homeOverride, QString romOverride, QString mediaO
                     r.games[*hit].media.insert(type, f);
             }
         }
+        addDownloaded(downloaded, dir, meta, sys, r.games);
         r.systems << sys;
     }
     return r;
@@ -274,6 +316,7 @@ void Library::apply(ScanResult &&r)
     m_rules = r.rules;
     m_collections = r.collections;
     m_real = std::move(r.systems);
+    m_known = std::move(r.known);
     m_games = std::move(r.games);
     for (Game &g : m_games) {
         if (auto f = m_favState.constFind(g.path); f != m_favState.constEnd())
@@ -451,6 +494,23 @@ const System *Library::realSystem(const QString &name) const
         if (s.def.name == name)
             return &s;
     return nullptr;
+}
+
+const System *Library::knownSystem(const QString &name) const
+{
+    for (const System &s : m_known)
+        if (s.def.name == name)
+            return &s;
+    return nullptr;
+}
+
+int Library::idUnder(const QString &path) const
+{
+    for (const System &s : m_real) // as listed
+        for (int id : s.games)
+            if (m_games[id].path == path || m_games[id].path.startsWith(path + u'/'))
+                return id;
+    return -1;
 }
 
 void Library::setFavorite(int id, bool on)

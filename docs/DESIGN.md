@@ -120,6 +120,27 @@ the name, without regard to case, accents or punctuation; names that start with 
 shows the game in its system's list. A real keyboard types straight into it. Start > Surprise me selects a random game,
 of the open list or, from the systems page, of all of them.
 
+## Game store
+
+Start > Game store (`src/store.*`, `qml/StorePage.qml`) shows the user's own RomM server. `src/romm.*` talks to it:
+- **Address:** without `http://` or `https://`, https is tried first. A certificate that is not trusted ends it there:
+  going on unencrypted takes a typed `http://`.
+- **Pairing:** RomM's device flow (`/api/auth/device/`, RomM 5.0). The token may read platforms and games, nothing else.
+  It is in `~/.local/share/yukilaunch/romm.json` (mode 600), goes to that server only and not along with a redirect to
+  another one. Settings > Game store > Disconnect revokes it.
+- **Platforms** are matched to ES-DE's systems by the folder's name, RomM's name, then a table (`Store::systemFor`).
+  Those without a system here are left out, and a file type the system does not list can't be downloaded.
+- **Lists** have as many rows as the server has games; 60 at a time are loaded around the selected one.
+
+`src/downloads.*` fetches one game at a time, file by file (no zip to unpack), in a thread of its own. A game is put
+together in `.yukilaunch-downloads` beside the systems' folders and moved into its system's folder once it is whole.
+Unfinished files go on with a range request if the server's ETag is still the same. File names from the server that lead
+out of the folder, or are hidden, are refused. An existing file is never replaced.
+
+The queue and what was downloaded are in `~/.local/share/yukilaunch/downloads.json`, covers in `covers/` next to it. The
+library shows their names, descriptions and covers where ES-DE has none; ES-DE's files are not written. Only games
+that came from the store can be deleted there, and only the files that were downloaded: saves beside them stay.
+
 ## Themes
 
 `themes/` has the popular colour schemes (Catppuccin, Solarized, Gruvbox, Nord, Dracula and more), installed to
@@ -220,6 +241,11 @@ recent_count=50
 [emulators]
 ; <system>=<label of a command in es_systems.xml>, over ES-DE's choice for the system; a game's own still wins
 
+[romm]
+server=            ; the address the game store offers at first, e.g. set by a board's image
+during_games=true  ; downloads go on while a game runs
+menu=true          ; Game store in the Start menu
+
 [media]
 music_dir=         ; empty: the user's Music, Videos and Pictures folders
 video_dir=
@@ -245,6 +271,9 @@ home=              ; ES-DE's data folder; empty: $ESDE_APPDATA_DIR, then ~/ES-DE
 | `src/library.*` | scanning (worker thread), media matching, collections, state.json |
 | `src/nav.*` | view state, input actions, menu, system and game models |
 | `src/settings.*` | the settings menu: pages, rows, folder browser |
+| `src/store.*` | the game store: its pages, lists and input |
+| `src/romm.*` | the RomM server: address, pairing, requests |
+| `src/downloads.*` | the download queue, and what came from it |
 | `src/launcher.*` | runs the emulator, hides the windows while it runs |
 | `src/panel.*` | the game menu on the bottom screen |
 | `src/input.*` | keyboard and SDL3 gamepads, key repeat, button labels |

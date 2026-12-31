@@ -75,6 +75,10 @@ public:
     int groupedFirst() const { return m_first; } // how many of tools, ports and emulators lead the list
     const System *realSystem(const QString &name) const;
     const QList<System> &realSystems() const { return m_real; }
+    // Every system ES-DE defines, with its folder, also those without games. No games in these.
+    const QList<System> &knownSystems() const { return m_known; }
+    const System *knownSystem(const QString &name) const;
+    int idUnder(const QString &path) const; // the game with this path, or the first one in this folder; -1: none
     // Whether a system's launch command has its emulator (and core) installed.
     bool commandAvailable(const System &s, const esde::Command &c) const;
     const Game &game(int id) const { return m_games.at(id); }
@@ -110,7 +114,7 @@ private:
     QString m_homeOverride, m_romOverride, m_mediaOverride;
     esde::Paths m_paths;
     esde::FindRules m_rules;
-    QList<System> m_real;
+    QList<System> m_real, m_known;
     QList<QPair<QString, QStringList>> m_collections; // ES-DE's custom ones: name, paths
     QList<System> m_systems; // collections first, then real systems
     QList<Game> m_games;

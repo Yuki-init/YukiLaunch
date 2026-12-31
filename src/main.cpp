@@ -1,5 +1,6 @@
 // YukiLaunch: a game launcher for handhelds, from 3.5" 640x480 panels to 1440p monitors and dual-screen devices.
 #include "config.h"
+#include "downloads.h"
 #include "device.h"
 #include "esde.h"
 #include "extras.h"
@@ -13,11 +14,16 @@
 #include "power.h"
 #include "search.h"
 #include "settings.h"
+#include "store.h"
 #include "windows.h"
 
 #include <QCommandLineParser>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QNetworkAccessManager>
+#include <QNetworkDiskCache>
+#include <QQmlNetworkAccessManagerFactory>
+#include <QStandardPaths>
 #include <QQmlEngine>
 #include <QTextStream>
 #include <QTimer>
@@ -27,6 +33,21 @@
 
 static constexpr int kRestart = 1000; // run()'s result for the menu's Restart: no real exit code is above 255
 static constexpr char kRestarted[] = "YUKILAUNCH_RESTARTED";
+
+// The store's covers, kept between visits.
+class CoverCache : public QQmlNetworkAccessManagerFactory
+{
+public:
+    QNetworkAccessManager *create(QObject *parent) override
+    {
+        auto *net = new QNetworkAccessManager(parent);
+        auto *cache = new QNetworkDiskCache(net);
+        cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/yukilaunch/store"));
+        cache->setMaximumCacheSize(50 << 20);
+        net->setCache(cache);
+        return net;
+    }
+};
 
 static int run(int argc, char *argv[])
 {
@@ -85,7 +106,9 @@ static int run(int argc, char *argv[])
             windowed = QSize(wh[0].toInt(), wh[1].toInt());
     }
 
+    CoverCache covers;
     QQmlEngine engine;
+    engine.setNetworkAccessManagerFactory(&covers);
     QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
     WindowManager wm(&engine, p.value(layoutOpt), windowed);
 
@@ -94,6 +117,7 @@ static int run(int argc, char *argv[])
         if (!first)
             return;
         first = false;
+        Downloads::instance()->start();
         if (restarted)
             return;
         nav->start(p.value(viewOpt), p.value(systemOpt), p.isSet(gameOpt) ? p.value(gameOpt).toInt() : -1);
@@ -122,6 +146,11 @@ static int run(int argc, char *argv[])
                 if (const Search *s = Search::instance(); s->isOpen())
                     out << " search='" << s->query() << "' matches=" << s->total() << (s->onResults() ? " on results " : " on keys ")
                         << (s->onResults() ? s->index() : s->key());
+                if (const Store *s = Store::instance(); s->isOpen())
+                    out << " store=" << s->page() << (s->busy() ? " busy" : "") << " title='" << s->title() << "' text='" << s->text() << "' row=" << s->index()
+                        << " of=" << (s->page() == u"home" ? int(s->places().size()) : s->count()) << " place='" << s->places().value(s->index()).toMap().value(QStringLiteral("name")).toString()
+                        << "' item='" << s->game().value(QStringLiteral("name")).toString() << "' status=" << s->game().value(QStringLiteral("status")).toString()
+                        << " error='" << s->error() << "' question='" << s->question() << "' code=" << s->code();
                 if (const GamePanel *gp = GamePanel::instance(); gp->active())
                     out << " panel=" << (gp->controls() ? "retroarch" : "quit only") << (gp->paused() ? " paused" : "")
                         << " restore='" << gp->restorePoint() << "' message='" << gp->message() << "' question='" << gp->question() << "'";

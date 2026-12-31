@@ -1,6 +1,6 @@
 import QtQuick
 
-// The menu, the settings, the search and the media pages. A theme that replaces a whole screen gets them all with
+// The menu, the settings, the search, the store and the media pages. A theme that replaces a whole screen gets them all with
 // this one component.
 Item {
     id: menus
@@ -107,5 +107,10 @@ Item {
         anchors.fill: parent
         active: Search.open
         sourceComponent: SearchPage {}
+    }
+    Loader {
+        anchors.fill: parent
+        active: Store.open
+        sourceComponent: StorePage {}
     }
 }

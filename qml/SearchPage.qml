@@ -1,7 +1,6 @@
 import QtQuick
 
-// Find a game (Search): the keyboard on the left, what matches on the right. The keys go by the alphabet, as on
-// consoles: with a d-pad that is quicker to find than QWERTY.
+// Find a game (Search): the keyboard on the left, what matches on the right.
 Rectangle {
     id: page
     color: Theme.bg
@@ -49,43 +48,15 @@ Rectangle {
         }
     }
 
-    Item {
+    Keyboard {
         id: board
         x: page.margin
         anchors.top: header.bottom
         anchors.bottom: hints.top
-        width: page.keyW * 6
-        readonly property real rowH: Math.min(height / 7, Units.px(11))
-        Repeater {
-            model: Search.keys
-            delegate: Item {
-                id: k
-                required property int index
-                required property string modelData
-                readonly property bool wide: index >= 36
-                readonly property bool current: index === Search.key && !Search.onResults
-                x: wide ? (index - 36) * 2 * page.keyW : (index % 6) * page.keyW
-                y: (wide ? 6 : Math.floor(index / 6)) * board.rowH
-                width: page.keyW * (wide ? 2 : 1)
-                height: board.rowH
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: Units.px(0.4)
-                    radius: Units.px(Theme.radius)
-                    color: k.current ? Theme.selection : Theme.surface
-                    border.color: k.current ? Theme.accent : "transparent"
-                    border.width: Units.px(0.3)
-                    YText {
-                        anchors.centerIn: parent
-                        text: k.wide ? k.modelData.charAt(0).toUpperCase() + k.modelData.slice(1) : k.modelData.toUpperCase()
-                        size: k.wide ? 3 : 4
-                        font.bold: k.current
-                        color: k.current ? Theme.text : Theme.row
-                    }
-                }
-                TapHandler { onTapped: Search.press(k.index) }
-            }
-        }
+        keyW: page.keyW
+        keys: Search.keys
+        current: Search.onResults ? -1 : Search.key
+        onPressed: key => Search.press(key)
     }
 
     YText {

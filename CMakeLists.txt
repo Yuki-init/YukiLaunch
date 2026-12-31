@@ -40,6 +40,9 @@ set(YUKI_QML
     qml/NowPlaying.qml
     qml/PhotoView.qml
     qml/SearchPage.qml
+    qml/Keyboard.qml
+    qml/StorePage.qml
+    qml/StoreDetails.qml
     qml/Toast.qml
     qml/LaunchOverlay.qml
     qml/GamePanel.qml
@@ -71,6 +74,9 @@ qt_add_qml_module(yukilaunch
         src/media.h src/media.cpp
         src/player.h src/player.cpp
         src/search.h src/search.cpp
+        src/romm.h src/romm.cpp
+        src/downloads.h src/downloads.cpp
+        src/store.h src/store.cpp
         src/launcher.h src/launcher.cpp
         src/panel.h src/panel.cpp
         src/input.h src/input.cpp
@@ -127,6 +133,13 @@ if(YUKI_GAMEPAD)
     find_package(SDL3 CONFIG REQUIRED)
     target_link_libraries(yukilaunch PRIVATE SDL3::SDL3)
     target_compile_definitions(yukilaunch PRIVATE YUKI_HAVE_SDL)
+endif()
+
+# The code to scan when the game store is connected. Without it: the address and code to type.
+pkg_check_modules(QRENCODE IMPORTED_TARGET libqrencode)
+if(QRENCODE_FOUND)
+    target_link_libraries(yukilaunch PRIVATE PkgConfig::QRENCODE)
+    target_compile_definitions(yukilaunch PRIVATE YUKI_HAVE_QR)
 endif()
 
 include(GNUInstallDirs)

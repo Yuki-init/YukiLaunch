@@ -6,6 +6,8 @@
 #include "media.h"
 #include "nav.h"
 #include "panel.h"
+#include "romm.h"
+#include "store.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -30,6 +32,7 @@ static const QList<TopPage> &topPages()
         {S("library"), S("Games and folders"), S("Where games and artwork are, and which lists to show.")},
         {S("media"), S("Music, videos and photos"), S("Their folders, and how they play.")},
         {S("emulators"), S("Emulators"), S("The emulator each system starts its games with.")},
+        {S("store"), S("Game store"), S("Your RomM server, and how its games are downloaded.")},
         {S("about"), S("About"), S("Version, files and resetting the settings.")},
     };
     return pages;
@@ -124,6 +127,7 @@ Settings::Settings() : m_model(new SettingsModel(this))
 {
     // counts, systems and screens can change while the menu is open
     connect(Library::instance(), &Library::changed, this, &Settings::refresh);
+    connect(Romm::instance(), &Romm::pairedChanged, this, &Settings::refresh);
     connect(qApp, &QGuiApplication::screenAdded, this, &Settings::refresh);
     connect(qApp, &QGuiApplication::screenRemoved, this, &Settings::refresh, Qt::QueuedConnection);
 }
@@ -496,6 +500,18 @@ QList<SettingRow> Settings::page(const Frame &f) const
         if (rows.isEmpty())
             rows << info(S("Nothing to choose"), {}, S("None of the systems with games offers more than one emulator."));
 
+    } else if (f.page == u"store") {
+        const Romm *romm = Romm::instance();
+        if (romm->paired()) {
+            rows << info(S("Connected to"), romm->serverText(), S("The games on it are under Start, Game store."));
+            rows << simple(SettingRow::Action, S("romm-open"), S("Open the game store"), S("Browse and download."));
+            rows << simple(SettingRow::Action, S("romm-leave"), S("Disconnect"), S("This device forgets the server. Downloaded games stay."));
+        } else {
+            rows << simple(SettingRow::Action, S("romm-open"), S("Connect to RomM"), S("For the games of your own RomM server (5.0 or newer). You approve this device in its web page."));
+        }
+        rows << toggle(S("romm/during_games"), S("Download during games"), true, S("Off waits until the game ends."));
+        rows << toggle(S("romm/menu"), S("Show in the Start menu"), true, S("Off leaves the store here only."));
+
     } else if (f.page == u"about") {
         rows << info(S("YukiLaunch"), S(YUKI_VERSION), S("A game launcher for TekNix handhelds."));
         rows << info(S("Library"), S("%1 games, %2 systems").arg(lib->visibleCount()).arg(lib->realSystems().size()), shortPath(lib->romDirectory()));
@@ -822,6 +838,11 @@ void Settings::activate(int index)
         if (r.id == u"reload") {
             Nav::instance()->showToast(S("Reloading games…"));
             Library::instance()->reload();
+        } else if (r.id == u"romm-open") {
+            close();
+            Store::instance()->open();
+        } else if (r.id == u"romm-leave") {
+            Romm::instance()->unpair();
         }
         break;
     default:

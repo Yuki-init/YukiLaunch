@@ -191,7 +191,8 @@ private:
     bool m_cross = false, m_onSettings = false;
     int m_onMedia = -1; // the kind (Media.kinds) that is the section
     int m_settingsRow = 0;
-    QHash<QString, int> m_lastGame; // system -> game id
+    QHash<QString, QString> m_lastGame; // system -> game, by path
+    QString m_gamePath; // the selected one: ids change with every scan
     bool m_menuOpen = false, m_powerMenu = false; // the menu shows its power entries
     QVariantList m_menuItems;
     int m_menuIndex = 0;
