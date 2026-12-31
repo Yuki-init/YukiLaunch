@@ -30,7 +30,7 @@ set(YUKI_QML
     qml/Background.qml
     qml/GamePicture.qml
     qml/PageGrid.qml
-    qml/SystemCard.qml
+    qml/SystemTile.qml
     qml/SystemsPage.qml
     qml/GamesPage.qml
     qml/GameList.qml

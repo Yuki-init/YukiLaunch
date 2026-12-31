@@ -1,38 +1,38 @@
 import QtQuick
 
-// The bottom screen's carousel in the two-screen style: one row of tiles, the selected one centred and full size, its neighbours
-// smaller and dimmer. Systems are square tiles, games box-art tiles. Pad: left/right step (up/down jump a letter
-// in games, see Nav). Touch: swipe to scroll (the centred tile is selected), tap a tile to select it, tap the
-// selected one to open or launch it, drag along the scrubber below to jump through a long list.
+// The games on the touch screen of two: one row of box art, the selected one centred with its name under it. Pad: left and
+// right step, up and down jump by letter (see Nav). Touch: swipe to scroll (the centred one is selected), tap a tile to
+// select it, tap the selected one to launch it, drag along the scrubber below to jump through a long list.
 Item {
     id: root
-    property bool games: false
-    readonly property var model: games ? Nav.games : Nav.systems
-    readonly property int navIndex: games ? Nav.gameIndex : Nav.systemIndex
+    readonly property int navIndex: Nav.gameIndex
     readonly property int count: view.count
 
-    // tile size: as large as the height allows, with room for two neighbours on each side of a 4:3 screen
-    readonly property real tileH: Math.max(0, Math.min(height - scrubber.height - label.height - Units.px(4), width * (games ? 0.42 : 0.34) / (games ? 0.75 : 1)))
-    readonly property real tileW: games ? tileH * 0.75 : tileH
-    readonly property real step: tileW * 0.86   // tile pitch: neighbours shrink to 0.78, leaving a gap
-    readonly property real sideScale: 0.78
+    // as large as the height allows, with room for a neighbour on each side of a 4:3 screen
+    readonly property real tileH: Math.max(0, Math.min(height - scrubber.height - label.height - Units.px(6), width * 0.52))
+    readonly property real tileW: tileH * 0.75
+    readonly property real step: tileW + Units.px(2.4)
 
-    function select(i) { games ? Nav.selectGame(i) : Nav.selectSystem(i) }
-    function activate(i) { games ? Nav.launchGame(i) : Nav.openSystem(i) }
     function sync() {
         if (view.currentIndex !== navIndex)
             view.currentIndex = navIndex
     }
     onNavIndexChanged: sync()
+    function place() { // without the way there
+        view.currentIndex = navIndex
+        view.positionViewAtIndex(navIndex, ListView.Center)
+        view.currentIndex = navIndex // the enforced range may have moved it meanwhile
+    }
+    onStepChanged: Qt.callLater(place) // the tiles get their size only once the page has its own
 
     ListView {
         id: view
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: root.tileH + Units.px(2)
+        height: root.tileH + Units.px(4)
         orientation: ListView.Horizontal
-        model: root.model
+        model: Nav.games
         cacheBuffer: root.step * 2
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: width / 2 - root.step / 2
@@ -41,18 +41,18 @@ Item {
         highlightMoveVelocity: -1
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2500
-        Component.onCompleted: { currentIndex = root.navIndex; positionViewAtIndex(currentIndex, ListView.Center) }
+        Component.onCompleted: Qt.callLater(root.place)
         onCountChanged: root.sync() // a new system's games: the model resets, Nav keeps its index
         // a swipe moves currentIndex (the range is enforced): that is the selection
-        onCurrentIndexChanged: if ((moving || dragging) && currentIndex !== root.navIndex) root.select(currentIndex)
+        onCurrentIndexChanged: if ((moving || dragging) && currentIndex !== root.navIndex) Nav.selectGame(currentIndex)
 
         delegate: Item {
             id: cell
             required property int index
-            required property var model
+            required property string name
+            required property url cover
+            required property bool favorite
             readonly property bool current: index === root.navIndex
-            // 0 at the centre, 1 one tile away
-            readonly property real dist: Math.min(1.5, Math.abs(x + width / 2 - view.contentX - view.width / 2) / root.step)
             width: root.step
             height: view.height
             z: current ? 2 : 1
@@ -62,59 +62,39 @@ Item {
                 width: root.tileW
                 height: root.tileH
                 anchors.centerIn: parent
-                scale: 1 - (1 - root.sideScale) * Math.min(1, cell.dist)
-                opacity: 1 - 0.45 * Math.min(1, cell.dist) - 0.4 * Math.max(0, cell.dist - 1)
-
-                SystemCard {
-                    visible: !root.games
+                Rectangle { // tile body: shows around art that is not 3:4
                     anchors.fill: parent
-                    name: root.games ? "" : cell.model.name
-                    fullName: root.games ? "" : cell.model.fullName
-                    count: root.games ? 0 : cell.model.count
-                    logo: root.games ? "" : cell.model.logo
-                    kind: root.games ? "system" : cell.model.kind
-                    current: cell.current
-                    textSize: 4.2
+                    radius: Units.px(Theme.radius)
+                    color: Theme.surface
                 }
-                Loader {
-                    active: root.games
+                ArtImage {
                     anchors.fill: parent
-                    sourceComponent: Item {
-                        Rectangle { // tile body: shows around art that is not 3:4
-                            anchors.fill: parent
-                            radius: Units.px(Theme.radius * 1.5)
-                            color: Theme.surface
-                        }
-                        ArtImage {
-                            anchors.fill: parent
-                            anchors.margins: Units.px(0.6)
-                            source: cell.model.cover
-                            placeholder: cell.model.name
-                            radius: Units.px(Theme.radius)
-                        }
-                        Icon {
-                            visible: cell.model.favorite
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: Units.px(1.2)
-                            name: "star"
-                            color: Theme.favorite
-                            size: 4
-                        }
-                    }
+                    anchors.margins: Units.px(0.4)
+                    source: cell.cover
+                    placeholder: cell.name
+                    radius: Units.px(Theme.radius)
+                }
+                Icon {
+                    visible: cell.favorite
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: Units.px(1.2)
+                    name: "star"
+                    color: Theme.favorite
+                    size: 4
                 }
                 Rectangle { // selection ring
                     anchors.fill: parent
-                    anchors.margins: -Units.px(0.9)
-                    radius: Units.px(Theme.radius * 1.5) + Units.px(0.9)
+                    anchors.margins: -Units.px(1.3)
+                    radius: Units.px(Theme.radius)
                     color: "transparent"
                     border.color: Theme.accent
-                    border.width: Units.px(0.6)
-                    visible: cell.current && root.games
+                    border.width: Units.px(0.8)
+                    visible: cell.current
                 }
             }
             TapHandler {
-                onTapped: cell.current ? root.activate(cell.index) : root.select(cell.index)
+                onTapped: cell.current ? Nav.launchGame(cell.index) : Nav.selectGame(cell.index)
             }
         }
     }
@@ -127,9 +107,9 @@ Item {
         width: parent.width * 0.9
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
-        text: root.games ? (Nav.game.name || "") : (Nav.system.logo ? (Nav.system.fullName || "") : "")
-        size: 4
-        font.bold: true
+        text: Nav.game.name || ""
+        size: 4.4
+        color: Theme.accent
     }
 
     // scrubber: where the selection is in the list; press or drag along it to jump
@@ -160,7 +140,7 @@ Item {
             color: Theme.accent
         }
         Rectangle { // the letter under the thumb, while dragging through games
-            visible: drag.pressed && root.games
+            visible: drag.pressed
             anchors.bottom: thumb.top
             anchors.bottomMargin: Units.px(1.5)
             x: Math.max(0, Math.min(scrubber.width - width, thumb.x + thumb.width / 2 - width / 2))
@@ -172,7 +152,7 @@ Item {
             border.width: Units.px(0.4)
             YText {
                 anchors.centerIn: parent
-                text: root.games && root.count ? (Nav.games.revision, Nav.games.get(root.navIndex).letter || "") : ""
+                text: root.count ? (Nav.games.revision, Nav.games.get(root.navIndex).letter || "") : ""
                 size: 5
                 font.bold: true
             }
@@ -185,7 +165,7 @@ Item {
             function jump(px) {
                 const i = Math.round(Math.max(0, Math.min(1, px / scrubber.width)) * (root.count - 1))
                 if (i !== root.navIndex)
-                    root.select(i)
+                    Nav.selectGame(i)
             }
             onPressed: (e) => jump(e.x - Units.px(2))
             onPositionChanged: (e) => jump(e.x - Units.px(2))

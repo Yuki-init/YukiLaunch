@@ -10,68 +10,71 @@ Window {
         inGames: Nav.view === "games"
         backdrop: Nav.view === "games" ? (Nav.game.shot || "") : ""
     }
-    StatusBar {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Units.px(3.5)
-        z: 1
+    Item { // what is open, and the clock
+        id: header
+        x: Units.px(5)
+        width: parent.width - 2 * x
+        height: Units.px(13)
+        Icon { id: mark; anchors.verticalCenter: parent.verticalCenter; name: Nav.view === "games" ? Nav.system.icon || "gamepad" : "yuki"; size: 5.4
+               color: Nav.view === "games" ? Theme.text : Theme.accent }
+        YText {
+            anchors.left: mark.right
+            anchors.leftMargin: Units.px(2.4)
+            anchors.right: status.left
+            anchors.rightMargin: Units.px(3)
+            anchors.verticalCenter: parent.verticalCenter
+            text: Nav.view === "games" ? Nav.system.fullName || "" : "YukiLaunch"
+            size: 4.6
+        }
+        StatusBar { id: status; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
     }
+    Rectangle { x: Units.px(3); y: header.height; width: parent.width - 2 * x; height: Math.max(1, Units.px(0.25)); color: Theme.dim; opacity: 0.7 }
 
-    // systems: the selected system, as a big card, with its neighbours peeking in
-    Item {
+    Item { // systems: the selected one's tile, large, and what is in it
         anchors.fill: parent
+        anchors.topMargin: header.height
         opacity: Nav.view === "systems" ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
-        Row {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.margins: Units.px(4)
-            spacing: Units.px(1.6)
-            Icon { name: "yuki"; color: Theme.accent; size: 5; anchors.verticalCenter: parent.verticalCenter }
-            YText { text: "YukiLaunch"; size: 4; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
-        }
-        SystemCard {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: Units.px(2)
-            width: Units.px(64)
-            height: Units.px(56)
-            current: true
+        SystemTile {
+            id: tile
+            x: Units.px(8)
+            anchors.verticalCenter: parent.verticalCenter
+            width: Units.px(52)
+            index: Nav.systemIndex
             name: Nav.system.name || ""
             fullName: Nav.system.fullName || ""
-            count: Nav.system.count || 0
             logo: Nav.system.logo || ""
+            icon: Nav.system.icon || ""
             kind: Nav.system.kind || "system"
-            textSize: 7
         }
-        YText {
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottomMargin: Units.px(4)
-            text: (Nav.system.maker ? Nav.system.maker + "  ·  " : "") + (Nav.systemIndex + 1) + " / " + Library.systemCount
-            size: 3
-            muted: true
+        Column {
+            anchors.left: tile.right
+            anchors.leftMargin: Units.px(6)
+            anchors.right: parent.right
+            anchors.rightMargin: Units.px(6)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Units.px(2.4)
+            YText { width: parent.width; text: Nav.system.fullName || ""; size: 5.8; wrapMode: Text.WordWrap; maximumLineCount: 4 }
+            YText { width: parent.width; visible: text !== ""; text: Nav.system.maker || ""; size: 4; color: Theme.accent }
+            YText { width: parent.width; text: (Nav.system.count || 0) + (Nav.system.count === 1 ? " game" : " games"); size: 4; muted: true }
+            Row {
+                visible: (Nav.system.favorites || 0) > 0 && Nav.system.kind === "system"
+                spacing: Units.px(1.4)
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "star"; color: Theme.favorite; size: 4 }
+                YText { anchors.verticalCenter: parent.verticalCenter; text: Nav.system.favorites || 0; size: 4; muted: true }
+            }
         }
     }
 
     GameDetails {
         anchors.fill: parent
         anchors.margins: Units.px(5)
-        anchors.topMargin: Units.px(11)
+        anchors.topMargin: header.height + Units.px(4)
         horizontal: Units.aspect >= 1.2
         opacity: Nav.view === "games" ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
-    }
-    YText {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: Units.px(4)
-        visible: Nav.view === "games"
-        text: Nav.system.fullName || ""
-        size: 3.6
-        color: Theme.accent
-        font.bold: true
     }
 
     StateOverlay { detail: false }

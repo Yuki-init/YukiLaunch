@@ -1,9 +1,10 @@
 import QtQuick
 
-// Single screen, systems: one row of square tiles with the selected one's name over it, and round shortcuts under them,
+// Systems, on one screen or the touch screen of two: one row of square tiles with the selected one's name over it, and round shortcuts under them,
 // reached with down. A line and the button hints along the bottom.
 Item {
     id: page
+    property bool status: true // the clock and the battery: not with a screen above that has them
     readonly property real margin: Units.px(Units.aspect >= 1.5 ? 10 : 7)
     readonly property real tile: Units.px(36)
     readonly property real above: Math.round((height - Units.px(100)) * 0.4) // more room above on a tall screen
@@ -13,7 +14,7 @@ Item {
         "store": ["store", "Game store", "#ff5a4e"],
         "settings": ["sliders", "Settings", ""], "power": ["power", "Power", ""] })
     readonly property var ids: ["search", "surprise"].concat(Config.store ? ["store"] : [], Media.kinds.map(k => "media:" + k.id), ["settings", "power"])
-    Binding { target: Nav; property: "toolbar"; value: page.ids }
+    Binding { target: Nav; property: "toolbar"; value: Nav.view === "systems" ? page.ids : [] }
     Component.onCompleted: Nav.toolbarBelow = true
 
     Rectangle { // where the user's picture would be: the menu
@@ -29,6 +30,7 @@ Item {
         TapHandler { onTapped: Nav.action("menu") }
     }
     Row {
+        visible: page.status
         anchors.right: parent.right
         anchors.rightMargin: Units.px(5)
         y: Units.px(4)
@@ -98,41 +100,17 @@ Item {
                     ColorAnimation { to: Theme.accent; duration: 600; easing.type: Easing.InOutSine }
                 }
             }
-            Rectangle {
+            SystemTile {
                 id: face
                 y: Units.px(2)
                 width: page.tile
-                height: width
                 scale: press.pressed ? 0.96 : 1
-                readonly property color base: logoArt.ready ? Theme.surface : Theme.tile(card.index)
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.lighter(face.base, 1.14) }
-                    GradientStop { position: 1; color: face.base }
-                }
-                ArtImage { id: logoArt; anchors.fill: parent; anchors.margins: Units.px(3); source: card.logo }
-                Icon {
-                    visible: !logoArt.ready
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height * 0.13
-                    name: card.icon
-                    color: "#ffffff"
-                    size: 17
-                }
-                YText {
-                    visible: !logoArt.ready
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height * 0.66
-                    width: parent.width - Units.px(3)
-                    height: parent.height * 0.24
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: card.kind === "system" ? card.name.toUpperCase() : card.fullName
-                    color: "#ffffff"
-                    size: 6
-                    font.bold: true
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: Math.round(Units.u * 3)
-                }
+                index: card.index
+                name: card.name
+                fullName: card.fullName
+                logo: card.logo
+                icon: card.icon
+                kind: card.kind
                 TapHandler { id: press; onTapped: card.current && page.onRow ? Nav.openSystem(card.index) : Nav.selectSystem(card.index) }
             }
         }

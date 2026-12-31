@@ -86,6 +86,8 @@ keys spotsys spotlight rg35xxh "up,accept,none" --system snes &
 keys spotgame spotlight rg35xxh "up,right,down,right,pageDown,up,accept,none" --view games --system snes --game 0 &
 keys chankeys channels rg35xxh "down,down,down,accept,none" --system snes &
 keys pockkeys pocket rgds "down,down,down,right,right,right,accept,none" --system snes &
+keys dualkeys yuki rgds "down,right,right,accept,none" --system snes &
+keys dualgame yuki rgds "right,down,down,up,back,none" --view games --system snes --game 0 &
 # pages of tiles, 4x3: on to the page beside from the last column, a row that is not full, and the ends
 ( XDG_CONFIG_HOME="$tmp/pages" QT_QPA_PLATFORM="offscreen:configfile=$here/screens/rg35xxh.json" timeout 30 "$bin" --esde-home "$tmp/ES-DE" \
     --rom-dir "$here/fixtures/ROMs" --set general/layout=channels --view games --system snes --game 0 \
@@ -286,6 +288,7 @@ ok "yuki: a row of systems, shortcuts under it"     "log dockon 'after up: view=
 ok "the store: a shortcut, unless switched off"    "log dockon 'after accept:.* store=' && log folstore 'after accept:.* store=' && ! grep -q ' store=' $tmp/dockoff.log"
 ok "spotlight: up to the store, from systems and games" "log spotsys 'after accept:.* store=' && log spotgame 'after down:.*game=Frostbite Rally' && log spotgame 'after right:.*game=Moss Knight' && log spotgame 'after pageDown:.*game=Aurora' && log spotgame 'after accept:.* store=' && ! grep -q 'qml failed' $tmp/spotsys.log"
 ok "channels, pocket: down to the store"       "log chankeys 'after accept:.* store=' && log pockkeys 'after accept:.* store=' && ! grep -q 'qml failed' $tmp/chankeys.log $tmp/pockkeys.log"
+ok "yuki on two screens: shortcuts, and letters in games" "log dualkeys 'after accept:.* store=' && log dualgame 'after down: view=games system=snes game=Aurora' && log dualgame 'after back: view=systems' && ! grep -q 'store=' $tmp/dualgame.log && ! grep -q 'qml' $tmp/dualkeys.log $tmp/dualgame.log"
 ok "play time is added up"                     "log playtime 'game ended (exit 0) after 2 s' && grep -q '\"seconds\": 3600' $tmp/pt/yukilaunch/state.json && grep -q '\"count\": 5' $tmp/pt/yukilaunch/state.json"
 ok "game options: an emulator for one game"    "log gemu 'settings=Brass Comet 10.* > Emulator' && grep -q '\"bsnes\"' $tmp/dgemu/yukilaunch/state.json && ! has gemu emulators"
 ok "game options: hide a game"                 "log ghide 'settings=Coral Circuit > Hide' && log ghide 'after back: view=games system=gba game=Ember Isles' && grep -A1 '\"hidden\"' $tmp/dghide/yukilaunch/state.json | grep -q 'Coral Circuit.*true'"

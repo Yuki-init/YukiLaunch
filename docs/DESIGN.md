@@ -46,9 +46,9 @@ When screens are plugged in or removed, the windows are rebuilt about 0.8 s late
 All windows bind to the same `Nav`, so the top screen follows whatever the bottom one selects, by touch or by pad.
 Pad and keyboard input works the same in every layout.
 
-The two-screen layout: the top screen shows the selection large (the system card, or the game's art and details).
-The bottom screen is a touch carousel (`DsCarousel.qml`): one row of system tiles or box-art tiles, the selected
-one centred at full size and its neighbours smaller and dimmer. Left and right step through it; in games, up and
+The two-screen layout: the top screen shows the selection large (the system's tile, or the game's art and details).
+The bottom screen has the home screen of one screen, shortcuts included (`SystemsPage.qml`), and a system's games as one
+row of box art to touch (`DsCarousel.qml`), the selected one centred. Left and right step through it, up and
 down jump by letter (`Nav.gameHorizontal`). Swipe to scroll and the centred tile is selected. Tap a tile to select
 it, and tap the selected one to open or launch it. Drag the scrubber under the row to jump through a long list;
 the current letter shows while you drag.
