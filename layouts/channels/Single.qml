@@ -14,7 +14,10 @@ Window {
     readonly property real foot: Units.px(29)
     readonly property color glow: Qt.hsla(Theme.accent.hslHue < 0 ? 0.55 : Theme.accent.hslHue, 0.85, 0.58, 1)
     readonly property color night: "#17191c"
-    Component.onCompleted: { Nav.gameHorizontal = false; Nav.pageRows = rows }
+    Component.onCompleted: { Nav.gameHorizontal = false; Nav.pageRows = rows; Nav.toolbarBelow = true }
+    readonly property var shortcuts: games ? [] : (Config.store ? ["store"] : []).concat(["search"]) // down from the last row
+    readonly property string shortcut: Nav.toolbarIndex < 0 ? "" : shortcuts[Nav.toolbarIndex] || ""
+    Binding { target: Nav; property: "toolbar"; value: win.shortcuts }
     Binding { target: Nav; property: "systemColumns"; value: win.columns }
     Binding { target: Nav; property: "gameColumns"; value: win.columns }
 
@@ -40,7 +43,7 @@ Window {
     component Channel: Item { // a tile: its frame, and what is on it
         id: channel
         readonly property bool filled: parent && parent.filled
-        readonly property bool current: parent && parent.current && filled
+        readonly property bool current: parent && parent.current && filled && Nav.toolbarIndex < 0
         property bool dark: false
         property color base: Theme.surface
         default property alias content: face.data
@@ -246,6 +249,7 @@ Window {
             id: button
             property string icon
             property string key
+            property bool current: false
             signal tapped()
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: Units.px(1)
@@ -253,12 +257,14 @@ Window {
             height: width
             radius: width / 2
             color: win.glow
+            scale: current ? 1.12 : 1
+            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: Units.px(0.8)
                 radius: width / 2
                 gradient: Gradient {
-                    GradientStop { position: 0; color: press.pressed ? Theme.selection : Theme.surface }
+                    GradientStop { position: 0; color: press.pressed || button.current ? Theme.selection : Theme.surface }
                     GradientStop { position: 1; color: Theme.surface2 }
                 }
                 Icon { anchors.centerIn: parent; name: button.icon; size: 7; color: Theme.dim }
@@ -282,21 +288,26 @@ Window {
             key: win.games ? "back" : "menu"
             onTapped: Nav.action(win.games ? "back" : "menu")
         }
-        Icon { // the store, small beside the button
+        Rectangle { // the store, small beside the button
             visible: Config.store && !win.games
-            x: Units.px(20.2)
+            x: Units.px(19.2)
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Units.px(3.4)
-            name: "store"
-            color: Theme.accent
-            size: 5
-            TapHandler { margin: Units.px(1.5); onTapped: Nav.run("store") }
+            anchors.bottomMargin: Units.px(2.2)
+            width: Units.px(7.4)
+            height: width
+            radius: width / 2
+            color: win.shortcut === "store" ? Theme.selection : "transparent"
+            border.color: win.glow
+            border.width: win.shortcut === "store" ? Units.px(0.8) : 0
+            Icon { anchors.centerIn: parent; name: "store"; color: Theme.accent; size: 5 }
+            TapHandler { onTapped: Nav.run("store") }
         }
         Round {
             anchors.right: parent.right
             anchors.rightMargin: Units.px(4)
             icon: win.games ? "menu" : "search"
             key: win.games ? "menu" : ""
+            current: win.shortcut === "search"
             onTapped: win.games ? Nav.action("menu") : Nav.run("search")
         }
     }

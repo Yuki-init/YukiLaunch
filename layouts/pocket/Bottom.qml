@@ -8,7 +8,7 @@ Window {
     color: Theme.bg
     readonly property bool games: Nav.view === "games"
     readonly property color glow: Qt.hsla(Theme.accent.hslHue < 0 ? 0.52 : Theme.accent.hslHue, 0.8, 0.5, 1)
-    Component.onCompleted: { Nav.gameHorizontal = false; Nav.systemColumns = 5; Nav.gameColumns = 5; Nav.pageRows = 3 }
+    Component.onCompleted: { Nav.gameHorizontal = false; Nav.systemColumns = 5; Nav.gameColumns = 5; Nav.pageRows = 3; Nav.toolbarBelow = true }
 
     Background { anchors.fill: parent }
     Item {
@@ -63,7 +63,7 @@ Window {
     component Tile: Item { // a glass frame round a white tile
         id: tile
         readonly property bool filled: parent && parent.filled
-        readonly property bool current: parent && parent.current && filled
+        readonly property bool current: parent && parent.current && filled && Nav.toolbarIndex < 0
         property url picture
         property string icon: "gamepad"
         property string label
@@ -176,6 +176,9 @@ Window {
 
     Row { // shortcuts, each in a colour of its own, and the menu in the corner
         id: dock
+        readonly property var shortcuts: [["list:favorites", "star", "#d99a00"], ["list:recent", "clock", "#1d9a78"], ["search", "search", "#d9731a"]].concat(Config.store ? [["store", "store", "#d23c46"]] : [],
+            Media.kinds.map(k => ["media:" + k.id, k.icon, { music: "#c94a93", video: "#cc4444" }[k.id] || "#3579cc"]), [["settings", "sliders", "#6a5ac0"]])
+        Binding { target: Nav; property: "toolbar"; value: dock.shortcuts.map(s => s[0]) }
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Units.px(1.5)
         x: Units.px(9)
@@ -183,13 +186,24 @@ Window {
         spacing: Math.min(Units.px(3.4), Math.floor((win.width - Units.px(30) - keys.count * Units.px(10)) / Math.max(1, keys.count - 1))) // clear of the corner
         Repeater {
             id: keys
-            model: [["list:favorites", "star", "#d99a00"], ["list:recent", "clock", "#1d9a78"], ["search", "search", "#d9731a"]].concat(Config.store ? [["store", "store", "#d23c46"]] : [],
-                   Media.kinds.map(k => ["media:" + k.id, k.icon, { music: "#c94a93", video: "#cc4444" }[k.id] || "#3579cc"]), [["settings", "sliders", "#6a5ac0"]])
+            model: dock.shortcuts
             delegate: Item {
                 id: shortcut
                 required property var modelData
+                required property int index
+                readonly property bool current: Nav.toolbarIndex === index
                 width: Units.px(10)
                 height: dock.height
+                scale: current ? 1.12 : 1
+                Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
+                Rectangle { // the selected one glows as the tiles do
+                    visible: shortcut.current
+                    anchors.centerIn: parent
+                    width: Units.px(11.4)
+                    height: width
+                    radius: Units.px(3.2)
+                    color: win.glow
+                }
                 Rectangle {
                     anchors.centerIn: parent
                     width: Units.px(9.4)

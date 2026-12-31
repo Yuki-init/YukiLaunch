@@ -93,9 +93,10 @@ class Nav : public QObject
     // Pages of tiles, systemColumns or gameColumns wide and this many rows high: left and right go on to the page beside,
     // up and down stay on theirs, L1/R1 turn it. 0: not used.
     Q_PROPERTY(int pageRows MEMBER m_pageRows NOTIFY layoutChanged)
-    // A row of shortcuts above the tiles, reached with up: the layout's list of ids for run()
+    // A row of shortcuts above the tiles, reached with up: the layout's list of ids for run(). With gameHorizontal it is
+    // there for the games too, and L1/R1 jump by letter in place of up and down.
     Q_PROPERTY(QStringList toolbar MEMBER m_toolbar NOTIFY layoutChanged)
-    // The shortcuts are below the systems, reached with down, in a layout whose systems are one row
+    // The shortcuts are below, reached with down: under a row of systems, or the last row of pageRows
     Q_PROPERTY(bool toolbarBelow MEMBER m_toolbarBelow NOTIFY layoutChanged)
     Q_PROPERTY(int toolbarIndex READ toolbarIndex NOTIFY toolbarIndexChanged) // -1: the tiles have the focus
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuChanged)

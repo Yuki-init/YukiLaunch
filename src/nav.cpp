@@ -452,9 +452,9 @@ void Nav::action(const QString &a)
         return crossAction(a);
     if (m_tileRows > 0 && tileAction(a))
         return;
-    if (m_pageRows > 0 && pageAction(a))
+    if (m_pageRows > 0 && (m_toolbarIndex >= 0 ? rowAction(a) : pageAction(a)))
         return;
-    if (m_toolbarBelow && m_view == u"systems" && rowAction(a))
+    if (!m_toolbar.isEmpty() && !m_tileRows && (m_view == u"systems" || m_gameHorizontal) && rowAction(a))
         return;
     if (m_view == u"systems") {
         const int c = std::max(1, m_systemColumns);
@@ -573,22 +573,32 @@ bool Nav::tileAction(const QString &a)
     return true;
 }
 
-// A row of systems with the shortcuts under it. False: not one of its directions.
+// One row of systems or games with the shortcuts under or over it, and the shortcuts under pages of tiles.
+// False: not one of its directions.
 bool Nav::rowAction(const QString &a)
 {
     const int n = int(m_toolbar.size());
+    const QLatin1String to(m_toolbarBelow ? "down" : "up"), from(m_toolbarBelow ? "up" : "down");
     if (m_toolbarIndex < 0) {
-        if (a == u"down" && n > 0)
+        if (a == to && n > 0)
             setToolbarIndex(0);
-        return a == u"down" || a == u"up";
+        else if (m_view == u"games" && (a == u"pageUp" || a == u"pageDown")) // up and down are taken
+            jumpLetter(a == u"pageUp" ? -1 : 1);
+        else
+            return a == u"down" || a == u"up";
+        return true;
+    }
+    if (n == 0) {
+        setToolbarIndex(-1);
+        return false;
     }
     if (a == u"left" || a == u"right")
         setToolbarIndex((m_toolbarIndex + (a == u"left" ? n - 1 : 1)) % n);
-    else if (a == u"up" || a == u"back")
+    else if (a == from || a == u"back")
         setToolbarIndex(-1);
     else if (a == u"accept")
         run(m_toolbar.value(m_toolbarIndex));
-    else if (a != u"down" && a != u"favorite") {
+    else if (a != to && a != u"favorite") {
         setToolbarIndex(-1);
         return false;
     }
@@ -609,6 +619,8 @@ bool Nav::pageAction(const QString &a)
     } else if (a == u"down") {
         // a row that is not full: to its last tile
         to = row < m_pageRows - 1 && i / c < (n - 1) / c ? i + c : i;
+        if (to == i && m_toolbarBelow && !m_toolbar.isEmpty())
+            setToolbarIndex(0);
     } else if (a == u"left") {
         to = column > 0 ? i - 1 : page > 0 ? i - per + c - 1 : i;
     } else if (a == u"right") {

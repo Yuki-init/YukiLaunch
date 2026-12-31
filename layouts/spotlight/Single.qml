@@ -3,7 +3,7 @@ import Yuki
 
 // Spotlight: a row of small rounded tiles along the top, the selected one large at its left end with its name beside it,
 // over the game's picture filling the screen. Under that its title, a Play button, and cards with what is known of it.
-// Left and right change the game, up and down jump by letter, L2/R2 change the system. The systems page is the same row
+// Left and right change the game, L1/R1 jump by letter, L2/R2 change the system. Up brings a bar of shortcuts down. The systems page is the same row
 // with the systems in it.
 Window {
     id: win
@@ -48,42 +48,89 @@ Window {
         }
     }
 
-    Row { // Games and the media there is; in a system, its name
-        id: tabs
-        x: win.margin
-        y: Units.px(2.6)
-        height: Units.px(7)
-        spacing: Units.px(5)
-        YText {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, tools.x - tabs.x - Units.px(4))
-            text: win.games ? Nav.system.fullName || "" : "Games"
-            size: 4.2
-            font.weight: Font.DemiBold
-        }
-        Repeater {
-            model: win.games ? [] : Media.kinds
-            delegate: YText {
-                required property var modelData
-                anchors.verticalCenter: parent.verticalCenter
-                text: modelData.label
-                size: 4.2
-                opacity: 0.6
-                TapHandler { onTapped: Nav.run("media:" + modelData.id) }
+    // The bar of shortcuts: hidden over the top edge until up is pressed, then everything else moves down for it
+    readonly property bool barOpen: Nav.toolbarIndex >= 0
+    property real drop: barOpen ? Units.px(19) : 0
+    Behavior on drop { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    component Drop: Translate { y: win.drop }
+    readonly property var looks: ({ "store": ["store", "Game store"], "search": ["search", "Find a game"], "surprise": ["shuffle", "Surprise me"],
+        "media:music": ["music", "Music"], "media:video": ["video", "Videos"], "media:photo": ["photo", "Photos"],
+        "settings": ["sliders", "Settings"], "power": ["power", "Power"] })
+    Binding {
+        target: Nav
+        property: "toolbar"
+        value: (Config.store ? ["store"] : []).concat(["search", "surprise"], Media.kinds.map(k => "media:" + k.id), ["settings", "power"])
+    }
+    Rectangle {
+        id: bar
+        width: parent.width
+        height: Units.px(19)
+        y: win.drop - height
+        visible: win.drop > 0
+        color: Qt.alpha(Theme.surface, 0.9)
+        Row {
+            id: keys
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Units.px(2.4)
+            spacing: Units.px(2.2)
+            Repeater {
+                model: Nav.toolbar
+                delegate: Item {
+                    id: key
+                    required property string modelData
+                    required property int index
+                    readonly property var look: win.looks[modelData] || ["menu", ""]
+                    readonly property bool current: Nav.toolbarIndex === index
+                    width: Math.min(Units.px(9.4), (win.width - Units.px(6)) / Nav.toolbar.length - keys.spacing)
+                    height: width
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: key.current ? Theme.text : touch.pressed ? Theme.selection : Theme.surface2
+                        Icon { anchors.centerIn: parent; name: key.look[0]; size: 4.8; color: key.current ? Theme.bg : Theme.text }
+                    }
+                    YText {
+                        visible: key.current
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + Units.px(1)
+                        text: key.look[1]
+                        size: 3.2
+                    }
+                    TapHandler { id: touch; onTapped: Nav.run(key.modelData) }
+                }
             }
         }
     }
+
+    YText { // in a system, its name
+        x: win.margin
+        y: Units.px(2.6)
+        height: Units.px(7)
+        width: Math.min(implicitWidth, status.x - x - Units.px(4))
+        verticalAlignment: Text.AlignVCenter
+        text: win.games ? Nav.system.fullName || "" : "Games"
+        size: 4.2
+        font.weight: Font.DemiBold
+        transform: Drop {}
+    }
     Row {
-        id: tools
+        id: status
         anchors.right: parent.right
         anchors.rightMargin: win.margin
-        y: tabs.y
-        height: tabs.height
-        spacing: Units.px(3.4)
+        y: Units.px(2.6)
+        height: Units.px(7)
+        spacing: Units.px(3)
+        transform: Drop {}
+        Icon { // for touch: the bar
+            anchors.verticalCenter: parent.verticalCenter
+            name: "back"
+            size: 3.6
+            color: Theme.dim
+            rotation: win.barOpen ? 90 : -90
+            Behavior on rotation { NumberAnimation { duration: 220 } }
+            TapHandler { margin: Units.px(2.4); onTapped: Nav.action(win.barOpen ? "down" : "up") }
+        }
         Icon { visible: Player.music; anchors.verticalCenter: parent.verticalCenter; name: Player.paused ? "pause" : "music"; size: 4 }
-        Icon { visible: Config.store; anchors.verticalCenter: parent.verticalCenter; name: "store"; size: 4.6; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("store") } }
-        Icon { anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 4.4; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("search") } }
-        Icon { anchors.verticalCenter: parent.verticalCenter; name: "sliders"; size: 4.4; TapHandler { margin: Units.px(1.6); onTapped: Nav.run("settings") } }
         Battery { visible: Device.battery >= 0; anchors.verticalCenter: parent.verticalCenter }
         YText { anchors.verticalCenter: parent.verticalCenter; text: Device.time; size: 4.2 }
     }
@@ -92,6 +139,7 @@ Window {
         width: win.width
         y: Units.px(11.5)
         height: win.big + Units.px(2)
+        transform: Drop {}
         orientation: ListView.Horizontal
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: win.margin
@@ -116,7 +164,7 @@ Window {
         Rectangle { // the outline, a little away from the tile
             anchors.fill: face
             anchors.margins: -Units.px(0.9)
-            visible: slot.current
+            visible: slot.current && !win.barOpen
             radius: face.radius + Units.px(0.9)
             color: "transparent"
             border.color: Theme.text
@@ -223,6 +271,7 @@ Window {
     }
     YText { // beside the large tile, under the small ones
         id: beside
+        transform: Drop {}
         x: win.margin + win.big + Units.px(3.4)
         y: Units.px(11.5) + win.tile + Units.px(2)
         width: win.width - x - win.margin
@@ -237,6 +286,7 @@ Window {
         anchors.rightMargin: win.margin
         y: Units.px(35)
         width: win.width * 0.3
+        transform: Drop {}
         height: cards.y - y - Units.px(3)
         horizontalAlignment: Image.AlignRight
         source: visible ? Nav.game.cover || "" : ""
@@ -246,6 +296,7 @@ Window {
         anchors.bottom: cards.top
         anchors.bottomMargin: Units.px(3)
         width: win.width * 0.62
+        transform: Drop {}
         spacing: Units.px(2)
         ArtImage { // the game's own logo, where there is one
             id: marquee
@@ -304,8 +355,10 @@ Window {
         }
     }
 
-    Row { // as many cards as there is room for
+    Row { // as many cards as there is room for, and none while the bar needs it
         id: cards
+        transform: Drop {}
+        opacity: 1 - Math.min(1, win.drop / Units.px(10))
         x: win.margin
         anchors.bottom: hints.top
         anchors.bottomMargin: Units.px(1.5)
@@ -373,7 +426,8 @@ Window {
         x: win.margin
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Units.px(1)
-        hints: win.games ? [{ key: "accept", text: "Launch" }, { key: "back", text: "Back" },
+        hints: win.barOpen ? [{ key: "accept", text: "Open" }, { key: "back", text: "Back" }]
+             : win.games ? [{ key: "accept", text: "Launch" }, { key: "back", text: "Back" },
                             { key: "favorite", text: Nav.game.favorite ? "Unfavorite" : "Favorite" }, { key: "menu", text: "Menu" }]
                          : [{ key: "accept", text: "Open" }, { key: "menu", text: "Menu" }]
     }

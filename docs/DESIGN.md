@@ -183,13 +183,14 @@ install only ones you trust.
 `layouts/covers` is a grid of box art, as many across as fit; the systems page is the built-in one.
 
 `layouts/spotlight` is a row of games over the selected one's picture, with its title, a Play button and cards of what is
-known about it. `layouts/channels` is pages of wide tiles over a curved panel with the time: the systems on a white wall,
-their games on a black one. `layouts/minimal` is two plain lists: the lightest.
+known about it. Up brings a hidden bar of shortcuts down from the top edge and moves the rest down; L1/R1 jump by letter. `layouts/channels` is pages of wide tiles over a curved panel with the time: the systems on a white wall,
+their games on a black one; down from the last row reaches the shortcuts in the panel. `layouts/minimal` is two plain lists: the lightest.
 `layouts/pocket` is for two screens (`Top.qml`, `Bottom.qml`): pages of square tiles to touch, and the selected one among
-the others above them.
+the others above them. Down from the last row reaches its shortcuts.
 
 The built-in one, `yuki`, is a row of square tiles with round shortcuts under it (`Nav.toolbar` with `Nav.toolbarBelow`),
-after the Switch's HOME Menu. A layout with shortcuts has one for the game store while `Config.store` is true.
+after the Switch's HOME Menu. A layout with shortcuts has one for the game store while
+`Config.store` is true. Every shortcut must be in `Nav.toolbar`: one that only answers to touch is out of reach on most devices.
 
 Pages of tiles are `PageGrid`, with the layout's own `tile`, and `Nav.pageRows` for the pad: left and right go on to the
 page beside, up and down stay on theirs, L1/R1 turn it. Only the page in view and its neighbours are in memory.
